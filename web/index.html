@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Frame X · Editor</title>
+  <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/edit-swarm.css">
+  <link rel="stylesheet" href="/motion.css">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-project" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3zM4 7V5h6l2 2h7"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5zM8 10l3 2-3 2m5 0h3"/></symbol>
+    <symbol id="i-assets" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/><circle cx="16" cy="9" r="1"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h16v2m-8-2v14m-4 0h8"/></symbol>
+    <symbol id="i-timeline" viewBox="0 0 24 24"><path d="M3 5h11v5H3zm5 9h13v5H8z"/></symbol>
+    <symbol id="i-inspect" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/><path d="M8 4v4m8 2v4m-6 2v4" stroke-width="3.3"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 20h6m-3-3v3"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 12 8-12 8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5v14m9-14v14" stroke-width="4"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14m12-13-10 6 10 6z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 6l10 6-10 6z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-remove" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M8 6H5v13h13v-3m-7-4 8-8m-6 0h6v6"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><circle cx="5" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><path d="m8 8 12 11M8 16 20 4"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="brand" aria-label="Frame X"><span class="logomark" aria-hidden="true"></span><span>Frame <b>X</b></span></div>
+    <div class="project-name"><svg><use href="#i-project"></use></svg><span id="project-name">Opening project…</span></div>
+    <div class="top-actions"><span id="save-state" role="status"></span><a id="export-link" class="icon-button" hidden aria-label="Open latest MP4" title="Open latest MP4" target="_blank" rel="noopener"><svg><use href="#i-link"></use></svg></a><button id="export" class="primary"><svg><use href="#i-export"></use></svg><span>Export MP4</span></button></div>
+  </header>
+  <main class="workspace">
+    <aside class="left panel">
+      <div class="tabs"><button class="tab selected" id="agent-tab" aria-pressed="true"><svg><use href="#i-agent"></use></svg>Assistant</button><button class="tab" id="assets-tab" aria-pressed="false"><svg><use href="#i-assets"></use></svg>Media</button></div>
+      <div id="agent-pane" class="sidebar-content">
+        <div class="subheading"><h2>Edit with AI</h2><button type="button" id="connections" class="secondary">Connections</button></div>
+        <button class="secondary" type="button" id="motion-open">Motion library &amp; Studio</button>
+        <div id="motion-attached" aria-label="Resources attached to your brief"></div>
+        <button type="button" id="visual-reference" class="secondary" title="Remove visual reference from brief" hidden></button>
+        <form id="prompt-form">
+          <label for="provider" class="assistant-label">Assistant</label>
+          <select id="provider"><option value="codex">Codex · my account</option><option value="grokbot">Grok Bot</option><option value="local">Offline editor</option></select>
+          <div class="comment-target"><span id="scope-name">Whole timeline</span><button type="button" id="clear-scope" title="Use the whole timeline" aria-label="Use the whole timeline" hidden>×</button></div>
+          <label class="sr" for="prompt">Edit comment</label><textarea id="prompt" placeholder="What would you like to change?" rows="3" maxlength="12000" required></textarea>
+          <div class="prompt-actions"><label class="auto-label" title="YOLO mode applies each edit immediately"><input id="auto-apply" type="checkbox" checked> Auto-apply</label><button class="send" type="submit" id="ask" title="Send comment (Ctrl + Enter)" aria-label="Send edit comment"><svg><use href="#i-arrow"></use></svg></button></div>
+        </form>
+        <div id="agent-status" class="status" aria-live="polite"></div>
+        <div class="job-controls"><a class="secondary" id="bot-link" hidden>Open Grok Bot</a><button type="button" class="secondary" id="cancel-agent" hidden>Cancel request</button></div>
+        <section id="proposal" hidden><h3>Proposed edits</h3><p id="proposal-summary"></p><ol id="proposal-ops"></ol><div class="proposal-actions"><button id="apply-proposal" class="primary">Apply edits</button><button id="discard" class="secondary">Dismiss</button></div></section>
+        <section class="examples" id="examples"><h3>Try an edit</h3><button data-example="Add a title with the project name for the first two seconds.">Add an opening title <svg><use href="#i-arrow"></use></svg></button><button data-example="Baja la música al 60 % sin cambiar su duración.">Bajar la música <svg><use href="#i-arrow"></use></svg></button></section>
+      </div>
+      <div id="assets-pane" class="sidebar-content" hidden><div class="subheading"><h2>Project media</h2><button id="import" class="icon-button" title="Import media" aria-label="Import media"><svg><use href="#i-plus"></use></svg></button><input type="file" id="file" class="sr" accept="video/*,image/*,audio/*" multiple></div><div id="asset-list"></div><p id="asset-note" class="status" aria-live="polite"></p></div>
+    </aside>
+    <section class="monitor panel" id="monitor">
+      <div class="bar"><h2><svg><use href="#i-monitor"></use></svg>Monitor</h2><div class="monitor-meta"><span id="resolution"></span><button class="icon-button" id="fullscreen" aria-label="Expand monitor" title="Expand monitor"><svg><use href="#i-max"></use></svg></button></div></div>
+      <div class="stage-mat"><div id="stage"><video id="program" preload="auto" playsinline hidden></video><div id="draft" hidden></div></div><span id="monitor-mode" class="monitor-mode"></span></div>
+      <div class="transport"><output id="clock">00:00:00</output><div class="playback"><button id="prev" class="icon-button" title="Previous frame" aria-label="Previous frame"><svg><use href="#i-prev"></use></svg></button><button id="play" class="play" title="Play or pause (Space)" aria-label="Play"><svg><use href="#i-play"></use></svg></button><button id="next" class="icon-button" title="Next frame" aria-label="Next frame"><svg><use href="#i-next"></use></svg></button></div><output id="total">00:00:00</output></div>
+    </section>
+    <aside class="right panel"><div class="bar"><h2><svg><use href="#i-inspect"></use></svg>Inspector</h2></div><div class="sidebar-content"><div class="inspect-head"><span class="clip-icon" id="kind-icon"></span><div><div id="clip-kind" class="muted"></div><h2 id="clip-name">Select a clip</h2></div></div><button type="button" id="comment-clip" class="secondary" hidden>Comment on this clip</button><form id="inspector"><div id="fields"></div><div id="inspect-actions" hidden><button id="save" type="submit" class="secondary">Save changes</button><button type="button" id="remove" class="icon-button" title="Remove clip" aria-label="Remove selected clip"><svg><use href="#i-remove"></use></svg></button></div></form><div id="inspect-status" aria-live="polite" class="status"></div></div></aside>
+    <section class="timeline panel"><div class="bar timeline-bar"><h2><svg><use href="#i-timeline"></use></svg>Timeline</h2><span id="clip-count"></span><div class="timeline-actions"><button class="secondary" id="add-title"><svg><use href="#i-plus"></use></svg>Title</button><button class="secondary" id="add-media"><svg><use href="#i-plus"></use></svg>Media</button></div></div><div id="timeline-scroll"><div id="ruler-row"><div class="lane-title">TIME</div><div id="ruler" role="slider" tabindex="0" aria-label="Playhead position" aria-valuemin="0"></div></div><div id="tracks"></div></div></section>
+  </main>
+  <div id="notice" role="status" hidden></div>
+  <dialog id="motion-dialog" aria-labelledby="motion-title">
+    <header class="subheading"><div><h2 id="motion-title">Motion library</h2><p id="motion-project"></p></div><button id="motion-close" type="button" class="secondary">Close</button></header>
+    <nav class="tabs" aria-label="Motion workspace"><button id="motion-browse" type="button" class="tab selected" aria-pressed="true">Browse resources</button><button type="button" id="motion-scenes" class="tab" aria-pressed="false">Project scenes</button></nav>
+    <section id="motion-search-pane">
+      <form id="motion-search-form"><label class="sr" for="motion-query">Search motion resources</label><input id="motion-query" type="search" placeholder="Search by style, brand or technique"><label class="sr" for="motion-kind">Resource type</label><select id="motion-kind"><option value="">All resources</option></select></form>
+      <div id="motion-columns"><div><div id="motion-results"></div><button type="button" id="motion-more" class="secondary" hidden>Load more</button></div><article id="motion-detail"><p>Choose a resource to inspect its files or use it in your brief.</p></article></div>
+    </section>
+    <section id="motion-scenes-pane" hidden><div class="motion-controls"><select id="motion-template" aria-label="Editable scene template"></select><button class="secondary" id="motion-create" type="button">Create scene</button><button id="motion-studio" class="secondary" type="button">Open Studio</button></div><div id="motion-scene-list"></div></section>
+    <footer class="motion-controls"><p id="motion-status" role="status"></p><a id="motion-studio-link" class="secondary" target="_blank" rel="noopener" hidden>Enter Studio</a></footer>
+  </dialog>
+  <dialog id="layer-picker" class="agent-dialog"><div class="subheading"><h2>Select a clip at the playhead</h2><button class="secondary" type="button" id="layers-close">Close</button></div><div id="layer-list"></div></dialog>
+  <dialog id="connection-dialog" class="agent-dialog" aria-labelledby="connection-title"><div class="subheading"><h2 id="connection-title">Assistant connections</h2><button id="connections-close" class="secondary" type="button">Close</button></div>
+    <h3>Codex</h3><p id="codex-state" role="status"></p><button type="button" class="secondary" id="codex-login" hidden>Sign in to Codex</button>
+    <form id="connection-form"><h3>Grok Bot</h3><label>Bot ID (optional)<input id="bot-id" placeholder="Use my primary Bot" maxlength="160"></label>
+      <details id="webhook-details"><summary>Automatic delivery by webhook</summary><p>Ask your Bot to create a webhook routine that follows the request’s instructions on your local Windows computer. Paste its URL and key here.</p>
+        <label>Routine URL<input type="url" id="bot-webhook" autocomplete="off" placeholder="https://…"></label><label>Bearer key<input type="password" id="bot-key" autocomplete="off"></label></details>
+      <p id="connection-state" role="status"></p><div class="job-controls"><button type="submit" class="primary">Save connection</button><button type="button" id="disconnect-bot" class="secondary" hidden>Disconnect webhook</button></div>
+    </form></dialog>
+  <dialog id="audition" aria-labelledby="audition-name"><div class="subheading"><h2 id="audition-name">Media preview</h2><button id="close-audition" class="secondary" type="button">Close</button></div><div id="audition-content"></div></dialog>
+  <dialog id="project-options" aria-labelledby="settings-title"><div class="subheading"><h2 id="settings-title">Project settings</h2><button id="settings-close" class="secondary">Close</button></div><form id="settings-form"><div class="field-grid"><label class="full">Project name<input name="name" maxlength="140" required></label><label>Width · px<input name="width" type="number" min="2" max="8192" step="2" required></label><label>Height · px<input name="height" type="number" min="2" max="8192" step="2" required></label><label>Frame rate · fps<input name="fps" type="number" min="1" max="240" step="any" required></label><label>Duration · s<input name="duration" type="number" min="0.01" max="86400" step="any" required></label></div><button id="settings-save" class="primary">Save settings</button><p id="settings-status" class="status" aria-live="polite"></p></form></dialog>
+</body>
+</html>
