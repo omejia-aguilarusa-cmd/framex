@@ -96,8 +96,8 @@ export async function requestBotPlan(brief,progress,signal) {
         headers:{Authorization:'Bearer '+protect(s.key,true),'Content-Type':'application/json'},
         body:JSON.stringify({requestId:id,instructions}),signal:AbortSignal.any([AbortSignal.timeout(15000),...(signal?[signal]:[])])});
       if (response.status !== 200) fail('Grok Bot declined the webhook (HTTP '+response.status+'). Check the routine URL and key.');
-      progress({message:'Grok Bot accepted the request. Waiting for its edit…'});
-    } else progress({message:'Open Grok Bot and press Send in its chat. Frame X is waiting for its edit.',botLink:link.href});
+      progress({message:'Grok Bot accepted the request. Waiting for its edit…',botTicket:id});
+    } else progress({message:'Open Grok Bot and press Send in its chat. Frame X is waiting for its edit.',botLink:link.href,botTicket:id});
     while (Date.now() < expires) {
       signal?.throwIfAborted();
       const reply = withTickets(db => lookup(db,id).reply);

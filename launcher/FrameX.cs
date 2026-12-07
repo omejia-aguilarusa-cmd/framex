@@ -16,7 +16,7 @@ static class FrameX {
             req.Proxy=null; req.Timeout=650;
             using(var res=req.GetResponse())
             using(var reader=new StreamReader(res.GetResponseStream()))
-                return reader.ReadToEnd().Contains("\"build\":\"2026.12.07.5\"");
+                return reader.ReadToEnd().Contains("\"build\":\"2026.12.07.7\"");
         } catch { return false; }
     }
     static bool Free(int port) {

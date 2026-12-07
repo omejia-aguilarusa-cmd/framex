@@ -1,4 +1,4 @@
-export function installMotion({getState,request,waitJob,prepare,refresh,focusPrompt,playhead,onNotice,beginPlacement}){
+export function installMotion({getState,getAssets,request,waitJob,prepare,refresh,focusPrompt,playhead,onNotice,beginPlacement,showSheet}){
   const $=id=>document.getElementById(id);
   const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const button=(label,click)=>{const b=el('button',label);b.type='button';b.className='secondary';b.onclick=click;return b;};
@@ -66,6 +66,7 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
         attached.set(id,item.title);chips();$('motion-dialog').close();focusPrompt();
       }));
       if(item.templateId)actions.append(button('Create editable scene',()=>create(item.templateId)));
+      if(item.kind==='reference'&&item.files.some(f=>f.available&&['image','video'].includes(f.kind)))actions.append(button('Inspect frames',()=>showSheet(id)));
       article.append(actions);
       const pic=item.files.find(f=>f.available&&/poster|cover|thumbnail/i.test(f.path)&&/\.(png|webp|jpe?g)$/i.test(f.path))||
         item.files.find(f=>f.available&&/\.(png|webp|jpe?g)$/i.test(f.path));
@@ -87,7 +88,7 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
         for(const f of docs)sel.add(new Option(f.path,f.path));
         sel.value=item.file;sel.onchange=()=>showDetail(id,sel.value);article.append(sel);
       }
-      if(item.text&&(item.kind!=='reference'||file))article.append(el('pre',item.text.slice(0,30000)));
+      if(item.text&&(item.kind!=='reference'||file))article.append(el('pre',item.text));
       if(item.links?.length){
         const links=el('div');links.className='motion-controls';
         for(const {label,url} of item.links){const a=el('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}article.append(links);
@@ -98,19 +99,22 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
     const data=await request('/api/motion/workspace');
     const templates=$('motion-template');templates.replaceChildren();
     for(const t of data.templates)templates.add(new Option(t.name,t.id));
+    $('motion-create').disabled=!data.templates.length;
+    status(data.templates.length+' editable templates · '+data.compositions.length+' project scenes');
     const scenes=$('motion-scene-list');scenes.replaceChildren();
     if(!data.compositions.length)scenes.append(el('p','Choose a template or describe a motion scene in your brief.'));
     for(const scene of data.compositions){
       const row=el('div');row.className='scene-row';
       const info=el('div');info.append(el('strong',scene.name),el('small',scene.width+' × '+scene.height+' · '+scene.duration+' s'));
-      row.append(info,button('Edit in Studio',()=>studio(scene.id)),button('Render to timeline',e=>place(scene,e.currentTarget)));
+      row.append(info,button('Edit in Studio',()=>studio(scene.id)),button('Render to media',e=>place(scene,e.currentTarget,false)),button('Render to timeline',e=>place(scene,e.currentTarget,true)));
       scenes.append(row);
     }
   }
   function create(templateId){
     return task(async()=>{
       status('Copying editable scene…');
-      const scene=await request('/api/motion/create',{templateId});
+      const scene=await request('/api/motion/create',{templateId,name:$('motion-name').value.trim()||undefined});
+      $('motion-name').value='';
       pane('scenes');await workspace();status('Created '+scene.name+'.');
     });
   }
@@ -129,15 +133,15 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
       }catch(e){tab?.close();throw e;}
     });
   }
-  function place(scene,button){
+  function place(scene,button,onTimeline){
     return task(async()=>{
-      if(!await prepare())return;
+      if(onTimeline&&!await prepare())return;
       const state=getState(),pos=playhead();status('Rendering '+scene.name+'…');
       const finish=beginPlacement(button);
       try{
-        const {id}=await request('/api/motion/render',{id:scene.id,revision:state.revision,playhead:pos,place:true});
+        const {id}=await request('/api/motion/render',{id:scene.id,revision:state.revision,playhead:pos,place:onTimeline});
         const result=await waitJob(id,msg=>status(msg));
-        if(getState().projectId===state.projectId){await refresh(result.state);status(scene.name+' is on the timeline.');onNotice('Motion scene saved.');}
+        if(getState().projectId===state.projectId){await refresh(result.state);status(scene.name+(onTimeline?' is on the timeline.':' is in project media.'));onNotice('Motion scene saved.');}
       }finally{finish();}
     });
   }
@@ -146,6 +150,31 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
     $('motion-dialog').showModal();pane('browse');await search();$('motion-query').focus();
   };
   $('motion-close').onclick=()=>$('motion-dialog').close();
+  $('motion-import').onclick=()=>{
+    if(busy)return;
+    $('html-form').reset();$('html-name').value=$('motion-name').value;labelHtml('');
+    const projectMedia=document.createElement('optgroup'),libraryMedia=document.createElement('optgroup');
+    projectMedia.label='Project media';libraryMedia.label='Shared library';
+    for(const asset of getAssets()){
+      const group=asset.source==='project'?projectMedia:libraryMedia;
+      group.append(new Option(asset.name+' · '+asset.src,asset.src));
+    }
+    $('scene-assets').replaceChildren(...[projectMedia,libraryMedia].filter(group=>group.childElementCount));
+    $('html-dialog').showModal();
+  };
+  function labelHtml(message){$('html-status').textContent=message;}
+  $('scene-html-file').onchange=async()=>{
+    const file=$('scene-html-file').files[0];if(!file)return;
+    try{if(file.size>1800000)throw Error('Choose an HTML document under 1.8 MB.');$('scene-html').value=await file.text();if(!$('html-name').value)$('html-name').value=file.name.replace(/\.html?$/i,'');}
+    catch(e){labelHtml(e.message);}
+  };
+  $('html-form').onsubmit=async e=>{
+    e.preventDefault();if(busy)return;busy=true;const submit=e.currentTarget.querySelector('.primary');submit.disabled=true;
+    try{
+      const scene=await request('/api/motion/create',{html:$('scene-html').value.replace(/^\uFEFF/,''),name:$('html-name').value.trim()||undefined,assets:[...$('scene-assets').selectedOptions].map(o=>o.value)});
+      $('html-dialog').close();$('motion-name').value='';pane('scenes');await workspace();status('Created '+scene.name+'.');
+    }catch(err){labelHtml(err.message);}finally{busy=false;submit.disabled=false;}
+  };
   $('motion-dialog').addEventListener('close',pauseFilms);
   $('motion-browse').onclick=()=>{pane('browse');search();};
   $('motion-scenes').onclick=()=>{pane('scenes');workspace().catch(e=>status(e.message));};
@@ -153,5 +182,5 @@ export function installMotion({getState,request,waitJob,prepare,refresh,focusPro
   $('motion-search-form').onsubmit=e=>{e.preventDefault();clearTimeout(timer);search();};
   $('motion-kind').onchange=()=>search();$('motion-more').onclick=()=>search(true);
   $('motion-create').onclick=()=>create($('motion-template').value);$('motion-studio').onclick=()=>studio();
-  return {bindProject,ids:()=>[...attached.keys()]};
+  return {bindProject,ids:()=>[...attached.keys()],reload:()=>{if($('motion-dialog').open)return $('motion-scenes-pane').hidden?search():workspace();}};
 }

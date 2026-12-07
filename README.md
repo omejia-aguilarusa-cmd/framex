@@ -2,6 +2,8 @@
 
 Frame X is a local-first Windows video editor. Edit the same timeline from a desktop interface, a terminal, or a connected AI assistant. Select a clip and describe a change, review or automatically apply it, and export a versioned MP4. OpenMotion adds editable motion graphics, a local Studio and visual references. [Watch a live Codex title edit](docs/edit-cursors.mp4)
 
+![Frame X desktop editor showing a landscape title edited and exported with Codex](docs/editor.png)
+
 ## Quick start on Windows
 
 Install Git with Git LFS, Node.js 26 with npm, Python 3 with Pillow, FFmpeg with ffprobe, and Edge or Chrome. Make `node`, `ffmpeg` and `ffprobe` available on your PATH. To install Pillow, use `python -m pip install Pillow`. For the Codex assistant, sign into the Codex CLI. If it is installed in a custom location, set `FRAME_X_CODEX` to its executable.
@@ -32,6 +34,10 @@ For example, select the music stem and write **Baja el volumen al 65 %.** To ali
 
 ## Connect an assistant
 
+**Produce MP4 from brief** applies your request and renders a versioned export. With Auto-apply off, review the proposal and choose **Apply and export MP4**. Open **Project tools → Exports** to watch or download previous versions. **Timeline JSON** lets you download the project snapshot or apply a revision-checked plan.
+
+Use the project selector’s **Open existing project…** to browse for a manifest or enter a project folder. **New project** lets you choose a destination folder. In **Connections**, open an interactive Codex terminal or copy the active project’s MCP settings. A pending Grok Bot chat request also offers **View or reply to bot request**.
+
 - **Codex · my account** uses the installed Codex CLI and its sign-in. Open **Connections → Sign in to Codex** or run `codex login`. Codex receives the comment, timeline and paths to the local media catalog. It can inspect footage, analyze audio and create derived media with FFmpeg. Frame X validates the returned operations and checks the timeline revision before saving them. Generated media used in a valid proposal appears in the project media bin, including when you choose to review the edit first.
 - **Grok Bot** uses your primary Bot by default. To choose another Bot, open **Connections** and paste the ID at the end of its share link. Send a comment in Frame X, click **Open Grok Bot**, then press **Send** in the Bot’s chat. The Bot needs local Windows command access under your Grok Bot settings to read the comment and return the edit. Frame X waits up to 15 minutes. [Grok Bot deep links](https://docs.grok.com/grok-bot/deep-links)
 - **Automatic Grok Bot delivery** uses a routine webhook. Ask your Bot to create a webhook routine that follows the supplied instructions on your local Windows computer. Paste the routine URL and bearer key into **Connections → Automatic delivery by webhook**. Frame X sends the request ID to that routine, then waits for its actual edit. Windows protects the saved key using your user account. [Routine webhooks](https://docs.grok.com/grok-bot/routine-triggers)
@@ -44,6 +50,8 @@ This installation uses Node, Python with Pillow, FFmpeg, ffprobe and the install
 The editor supports video, stills, transparent PNG layers, text with local fonts, independent audio tracks, source trims, fades, image push/pull moves, change review and versioned H.264/AAC export. Imported footage is centered and cropped to fill the canvas. Add an audio clip for production sound. The project retains the original dimensions of the source media.
 
 ## OpenMotion production
+
+Under **Motion library & Studio → Project scenes**, create a named template or import your own HyperFrames HTML with project media. **Render to media** creates a reusable clip. **Render to timeline** places it at the playhead. Open **Inspect frames** on a reference film or in a media preview to view sample times and download the contact sheet. **Manage installation** installs the optional motion tools or refreshes the viewing gallery.
 
 Open **Motion library & Studio** in the Assistant panel to search guides, production skills, design systems, brand references, components and examples. Choose **Use in brief** to attach a resource, or **Create editable scene** on an entry that includes runnable source. Under **Project scenes**, open the scene in Studio or choose **Render to timeline**. The HTML, scripts, media and notices stay in the project for subsequent edits. Rendering the same scene again updates its existing timeline clips and preserves their trims.
 
