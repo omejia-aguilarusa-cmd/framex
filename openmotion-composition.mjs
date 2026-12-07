@@ -233,6 +233,7 @@ function packagedRegistry() {
 }
 
 export function listCompositionTemplates() {
+  if(!fs.existsSync(registry)||!fs.existsSync(catalog))return [];
   cachedTemplates ??= templates();
   return [...cachedTemplates.values(),...Array.from(packagedRegistry().values(),p=>p.summary)].map(t=>({...t}));
 }

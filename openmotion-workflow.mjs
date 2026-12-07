@@ -10,6 +10,7 @@ import {createComposition, getComposition, listCompositions, listCompositionTemp
 import {motionMcpConfig,renderMotionScene} from './openmotion-studio.mjs';
 
 export const motionGuide = [
+  'If openMotion.checkout is null, use the native timeline or FFmpeg for this edit. OpenMotion scenes and tools become available after the optional installation.',
   'Visual references show movement and composition in playback order. For each attached referenceSheet inspect its frames alongside its sample times. When working from a local bot, use framex motion analyze <manifest> <visualReference or context.reference> <new.jpg> and inspect the contact sheet.',
   'Choose how to fulfill the actual brief: native timeline/FFmpeg for footage edits, or an editable OpenMotion HTML scene for animated type, charts, branded graphics and multi-shot design. You can combine methods. Use reference guides as design references and original or approved media as footage.',
   'For new motion graphics return motions:[{key,name,html,assets:[]}] and timeline operations using src:"motion:<key>". For an unchanged runnable template use templateId instead of html. To use an existing project composition use {key,compositionId}. Each motion must be used by an add or set operation. Choose valid timing, fit the project or explicitly change its duration. Use kind:"video" and add an explicit kind:"audio" clip referencing the same source when the scene supplies requested sound.',
@@ -20,6 +21,11 @@ export const motionGuide = [
 export function creativeResources(prompt,ids=[]){
   if(!Array.isArray(ids)||ids.length>8||ids.some(id=>typeof id!=='string'))fail('Choose up to eight motion resources.');
   const unique=[...new Set(ids)];
+  const checkout=path.join(APP,'third-party','openmotion');
+  if(!fs.existsSync(path.join(checkout,'library','templates','catalog'))){
+    if(unique.length)fail('Install the Motion library with tools/setup-openmotion.ps1 before attaching its resources.');
+    return {checkout:null,resources:[],matches:[],templateCount:0,templates:[]};
+  }
   const matches=searchOpenMotion({query:prompt.slice(0,1200),limit:12}).items;
   const readIds=[...new Set([...unique,...matches.slice(0,2).map(item=>item.id)])];
   const resources=readIds.map(id=>{
@@ -33,7 +39,7 @@ export function creativeResources(prompt,ids=[]){
   const templates=listCompositionTemplates();
   const candidates=[...templates.filter(t=>relevant.has(t.id)),...templates.filter(t=>!relevant.has(t.id))].slice(0,18);
   return {
-    checkout:path.join(APP,'third-party','openmotion'),
+    checkout,
     resources,templateCount:templates.length,
     matches:matches.map(({id,title,kind})=>({id,title,kind})),
     templates:candidates.map(({id,name,title,width,height,duration})=>({id,title:name||title||id,width,height,duration}))
@@ -120,6 +126,7 @@ export function workspaceScenes(file){
 
 // Session-scoped Codex configuration. Other projects' native tool connections are unaffected.
 export function motionCodexArgs(file,readOnly=false){
+  if(!fs.existsSync(path.join(APP,'third-party','openmotion-local','node_modules','hyperframes','package.json')))return [];
   const config=motionMcpConfig(file);
   const args=[];
   function field(key,value){args.push('-c','mcp_servers.framex_motion.'+key+'='+JSON.stringify(value));}

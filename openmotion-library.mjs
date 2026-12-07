@@ -59,7 +59,7 @@ export function createOpenMotionCatalog(checkout=OPENMOTION_ROOT){
   }
   function makeIndex(){
     if(catalog)return;
-    if(!fs.existsSync(abs('LICENSE')))throw error('The OpenMotion source checkout is unavailable.',503);
+    if(!fs.existsSync(abs('LICENSE')))throw error('Install the OpenMotion library with tools/setup-openmotion.ps1.',503);
     const entries=new Map();
     const add=(kind,key,dir,main,meta={},options={})=>{
       if(!key || !relativeName(key) || !relativeName(dir) || (main&&!relativeName(main)))return;
