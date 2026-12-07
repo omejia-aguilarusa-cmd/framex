@@ -2,7 +2,7 @@
 
 Frame X is a local-first Windows video editor. Edit the same timeline from a desktop interface, a terminal, or a connected AI assistant. Select a clip and describe a change, review or automatically apply it, and export a versioned MP4. OpenMotion adds editable motion graphics, a local Studio and visual references. [Watch a live Codex title edit](docs/edit-cursors.mp4)
 
-![Frame X desktop editor showing a landscape title edited and exported with Codex](docs/editor.png)
+![Frame X desktop editor with the media bin, preview, inspector and timeline](docs/editor.png)
 
 ## Quick start on Windows
 
@@ -28,7 +28,15 @@ Colored cursors follow active edits in the editor. They mark the affected timeli
 
 Double-click [Frame X.exe](<Frame X.exe>) to open the local app window. Later launches reopen the selected project. Use the project selector to open another edit or create one.
 
+Run `framex --version` to see the application build, or open **Project tools → Installation** to see which build the editor started with. Every commit, including a merge commit, gets its UTC commit date and time followed by its short Git ID. In a checkout, local edits and new files add a `-dev.` fingerprint that changes with their contents. Ignored files are excluded. The launcher checks this number before reusing a running editor.
+
+Full and shallow clones produce the same committed build number. Use `git archive` to preserve it when distributing a source snapshot. A plain folder copy without Git metadata shows `0.0.0-local.` followed by a fingerprint of its installed runtime.
+
 **Comment on a clip.** Click it on the timeline or in the draft preview. For overlapping layers or a rendered preview, use **Select clip** above the monitor. The Assistant panel shows the target and playhead time. Type your comment and press **Ctrl+Enter**. Use **×** beside the target for a whole-timeline edit. English and Spanish are supported.
+
+**Edit on the timeline.** Drag a card from Media or Sounds onto a track. Drag a clip body to move it or an edge to trim it. The magnet toggles snapping to nearby clip edges and the playhead. Use **+**, **−** and **Fit** to zoom. **Ctrl+D** duplicates the selected clip immediately after the original and extends the project when needed. **Ctrl+Z** undoes and **Ctrl+Shift+Z** redoes a saved edit. The terminal equivalents are `framex undo` and `framex redo`.
+
+**Titles, captions and effects.** Choose a preset under **Text**, or open **Captions → Import SRT** to add timed subtitles as editable clips. **Download SRT** includes caption edits and trims. Select a picture clip and open **Effects** to change its look. The inspector controls opacity. [OpenCut feature and interface comparison](docs/opencut-comparison.md)
 
 For example, select the music stem and write **Baja el volumen al 65 %.** To align a clip, select it, move the playhead to the desired frame, and write **Sync this clip’s start to the playhead.** **Auto-apply** (YOLO mode) saves the edit immediately. Turn it off to review a proposal before applying. **Undo** restores the prior timeline. **Export MP4** renders the current revision into the project’s Exports folder.
 

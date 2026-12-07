@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createProject,snapshot,state} from '../project.mjs';
 import {startServer} from '../server.mjs';
+import {execFileSync} from 'node:child_process';
 import {motionMcpConfig} from '../openmotion-studio.mjs';
 
 const require=createRequire(new URL('../third-party/openmotion-local/package.json',import.meta.url));
@@ -53,6 +54,8 @@ test('desktop produces and reviews a bot edit, opens exports, applies a revision
   await page.waitForFunction(()=>document.querySelector('#workspace-status').textContent==='Edit plan applied.');
   assert.equal(snapshot(file).project.clips[0].text,'Final');
   await page.click('[data-tool-tab="library"]');await page.waitForFunction(()=>document.querySelector('#install-info').textContent.includes('installed'));
+  const build=execFileSync(process.execPath,['frame-x.mjs','--version'],{cwd:path.resolve(import.meta.dirname,'..'),encoding:'utf8',windowsHide:true}).trim();
+  assert.equal(await text('#app-build'),'Frame X build '+build);
   await page.click('#workspace-dialog [data-close]');await page.click('#connections');
   await page.waitForSelector('#connection-dialog[open]');await page.click('#mcp-settings');await page.waitForSelector('#json-dialog[open]');
   const mcp=JSON.parse(await page.$eval('#json-view',el=>el.value));assert.equal(mcp.env.MOTION_DATA_DIR,motionMcpConfig(file).env.MOTION_DATA_DIR);

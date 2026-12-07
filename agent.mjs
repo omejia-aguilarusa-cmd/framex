@@ -31,6 +31,9 @@ const fields = {
   duration: number,
   in: number,
   volume: number,
+  opacity: number,
+  effect: {type:'string',enum:['none','grayscale','invert','flip-horizontal','flip-vertical']},
+  role: {type:'string',enum:['caption']},
   x: number,
   y: number,
   fontSize: number,
@@ -99,6 +102,7 @@ const directions = [
   'Times are seconds. End=start+duration. Keep start>=0 and end<=project.duration. The source offset is in. Use existing asset src values. A gain of 1 means unity. Video is silent; add an audio clip for its sound.',
   'A title belongs ABOVE the picture (higher track). x and y are fractions, fontSize uses pixels, color uses #RRGGBB, and font is sans, display, italic or mono. fadeIn/fadeOut use seconds and fit inside the clip. Image motion values: still, push-in, pull-out.',
   'context.clipId is the selected clip. Words like this or it refer to that clip. Only change existing clips in that selection when present. context.playhead is the insertion or sync point unless the user specifies a time.',
+  'Visual clips accept opacity from 0 to 1. Images and videos accept a reversible effect of none, grayscale, invert, flip-horizontal or flip-vertical. Use role=caption on timed subtitle text that should appear in SRT downloads.',
   'The summary describes your proposed changes for review. For an unsupported or ambiguous request, return empty operations and say why. Use only the supplied data. No tools.'
 ].join('\n');
 function select(obj, keys) {
