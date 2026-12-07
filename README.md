@@ -68,7 +68,7 @@ For exact scripted changes, `edit` accepts a JSON file with the observed revisio
 
 ## Media and implementation
 
-The repository includes the Frame X and ORX editing skills plus six upstream HyperFrames skills at the revision in [the skills lockfile](skills-lock.json). The HyperFrames skills carry their [upstream license](.agents/skills/HyperFrames-LICENSE.txt). OpenMotion’s two repositories are pinned as Git submodules. Their licenses, credits and asset-specific terms travel with those checkouts.
+The repository includes the Frame X and ORX editing skills plus six upstream HyperFrames skills at the revision in [the skills lockfile](skills-lock.json). The HyperFrames skills carry their [upstream license](.agents/skills/HyperFrames-LICENSE.txt). Two Git submodules pin OpenMotion’s current renderer and local Studio to their respective upstream revisions. Licenses, credits and asset-specific terms travel with those checkouts.
 
 The offline library contains 606 audio assets, 192 particle graphics, 15 surface textures, 36 photographs and 12 animated location shots. The location shots are five-second camera moves derived from Poly Haven panoramic photographs. Selected library files are copied into a project so its export inputs travel with it. [Asset sources and licenses](library/sources.json)
 
