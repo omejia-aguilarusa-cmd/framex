@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+*.sqlite*
+.frame-x/
+/Video Projects/
+/Exports/
+/third-party/openmotion-media/
+/third-party/openmotion-registry/
+/third-party/openmotion-references/
