@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
-import { APP, PROJECTS, types, projectFile, projectId, createProject, safeName, state, snapshot, validate, assetsFor, mediaPath, confined, addFile, saveEdits, undo, plan, render, exportsDir, fail } from './project.mjs';
+import { APP, PROJECTS, types, projectFile, projectId, createProject, safeName, state, snapshot, validate, assetsFor, mediaPath, confined, addFile, saveEdits, undo, redo, plan, render, exportsDir, fail } from './project.mjs';
 import { runAssistant, codexStatus, startCodexLogin } from './assistant.mjs';
 import { botStatus, configureBot,botBrief,botReply } from './grok-bot.mjs';
 import { editMode, setEditMode } from './edit-mode.mjs';
@@ -13,6 +13,8 @@ import {getComposition,createComposition,listCompositions,listCompositionTemplat
 import {motionMcpConfig,openMotionStudio} from './openmotion-studio.mjs';
 import {analyzeReference,chooseManifest,installMotionResources,motionInstallState,openCodexTerminal} from './desktop-tools.mjs';
 import {renderCompositionAsset} from './openmotion-workflow.mjs';
+import {buildVersion} from './build-version.mjs';
+import {timelinePreviews} from './timeline-preview.mjs';
 
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.ttf':'font/ttf','.ico':'image/x-icon','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime','.mkv':'video/x-matroska','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.flac':'audio/flac','.m4a':'audio/mp4','.aac':'audio/aac'};
 function send(res,value,status=200){
@@ -40,6 +42,8 @@ function serveFile(req,res,file){
 }
 export async function startServer(input,port=4307,rememberFile=null){
   let active=projectFile(input);const jobs=new Map(),memo=new Map(),controllers=new Map();
+  const build=await buildVersion();
+  const clipPreview=timelinePreviews();
   function choices(){
     const out=new Map([[projectId(active),active]]);
     for(const d of fs.existsSync(PROJECTS)?fs.readdirSync(PROJECTS,{withFileTypes:true}):[]){
@@ -69,11 +73,17 @@ export async function startServer(input,port=4307,rememberFile=null){
       res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
       res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'");
       if(req.method==='POST'&&(req.headers['x-frame-x']!=='1'||(req.headers.origin&&req.headers.origin!==base))) fail('Open Frame X locally to edit.',403);
-      const requested=req.headers['x-frame-x-project'] || (route.startsWith('/media/')?u.searchParams.get('project'):null);
+      const requested=req.headers['x-frame-x-project'] || (route.startsWith('/media/')||route==='/api/clip-preview'?u.searchParams.get('project'):null);
       const file=requested?(choices().get(requested)??fail('Project not found.',404)):active;
       if(req.method==='GET'||req.method==='HEAD'){
-        if(route==='/api/health')return send(res,{app:'Frame X',version:3,build:'2026.12.07.7'});
-        if(route==='/api/motion/install-state')return send(res,motionInstallState());
+        if(route==='/api/health')return send(res,{app:'Frame X',version:3,build});
+        if(route==='/api/clip-preview'){
+          const {bytes,etag}=await clipPreview(file,u.searchParams.get('id'));
+          res.setHeader('Cache-Control','private, no-cache');res.setHeader('ETag',etag);
+          if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end();}
+          res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes.length});return res.end(req.method==='HEAD'?undefined:bytes);
+        }
+        if(route==='/api/motion/install-state')return send(res,{...motionInstallState(),build});
         if(route==='/api/motion/search')return send(res,searchOpenMotion({query:u.searchParams.get('q')||'',kind:u.searchParams.get('kind')||'',limit:24,offset:Number(u.searchParams.get('offset')||0)}));
         if(route==='/api/motion/resource')return send(res,readOpenMotion(u.searchParams.get('id'),u.searchParams.get('file')||undefined));
         if(route==='/api/motion/image'){
@@ -104,7 +114,7 @@ export async function startServer(input,port=4307,rememberFile=null){
         }
         if(route==='/favicon.ico')return serveFile(req,res,path.join(APP,'frame-x.ico'));
         if(route==='/fonts/PlayfairDisplay.ttf'||route==='/fonts/PlayfairDisplay-Italic.ttf')return serveFile(req,res,path.join(APP,route.slice(1)));
-        if(['/','/index.html','/editor.js','/editor.css','/workspace.js','/workspace.css','/motion.js','/motion.css','/edit-swarm.js','/edit-swarm.css'].includes(route))return serveFile(req,res,path.join(APP,'web',route==='/'?'index.html':route.slice(1)));
+        if(['/','/index.html','/editor.js','/editor.css','/timeline-tools.js','/cut-workspace.css','/workspace.js','/workspace.css','/motion.js','/motion.css','/edit-swarm.js','/edit-swarm.css'].includes(route))return serveFile(req,res,path.join(APP,'web',route==='/'?'index.html':route.slice(1)));
         fail('Not found.',404);
       }
       if(req.method!=='POST')fail('Unsupported method.',405);
@@ -159,6 +169,7 @@ export async function startServer(input,port=4307,rememberFile=null){
         return send(res,job('motion',(j,signal)=>renderCompositionAsset(file,scene,{revision:data.revision,playhead:data.playhead,place:data.place===true,signal,onProgress:s=>j.message=String(s)})),202);
       }
       if(route==='/api/undo')return send(res,undo(file,data.revision));
+      if(route==='/api/redo')return send(res,redo(file,data.revision));
       if(route==='/api/edit')return send(res,saveEdits(file,data.revision,data.operations));
       if(route==='/api/render')return send(res,job('render',async j=>{const result=await render(file,data.revision,s=>j.message=s);return {url:result.url,message:'MP4 ready'};}),202);
       if(route==='/api/agent'){

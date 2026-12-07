@@ -22,7 +22,7 @@ export function defaultProject(){
 }
 export const LIBRARY = path.join(APP, 'library');
 export const types = {'.jpg':'image','.jpeg':'image','.png':'image','.webp':'image','.mp4':'video','.mov':'video','.m4v':'video','.webm':'video','.mkv':'video','.wav':'audio','.ogg':'audio','.flac':'audio','.mp3':'audio','.m4a':'audio','.aac':'audio'};
-const clipFields = new Set('id kind name start duration in track src text volume x y fontSize font color fadeIn fadeOut motion'.split(' '));
+const clipFields = new Set('id kind name start duration in track src text volume x y fontSize font color fadeIn fadeOut motion effect opacity role'.split(' '));
 export function fail(message, status=400) { throw Object.assign(new Error(message), {status}); }
 export function safeName(name) {
   if (typeof name !== 'string' || !name.trim() || name.length>140 || /[\\/:*?"<>|\x00-\x1f]/u.test(name) || /[. ]$/.test(name) || /^\./.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name)) fail('Choose a valid filename.');
@@ -83,6 +83,9 @@ export function validate(project, available) {
     if(c.track!==undefined) numeric(c.track,0,1024,'track',true);
     for(const key of ['fadeIn','fadeOut']) if(c[key]!==undefined) numeric(c[key],0,c.duration+.000001,key);
     if(c.motion!==undefined && (c.kind!=='image' || !['still','push-in','pull-out'].includes(c.motion))) fail('Invalid image motion.');
+    if(c.effect!==undefined && (!['image','video'].includes(c.kind)||!['none','grayscale','invert','flip-horizontal','flip-vertical'].includes(c.effect))) fail('Invalid picture effect.');
+    if(c.role!==undefined && (c.kind!=='text'||c.role!=='caption'))fail('Invalid text role.');
+    if(c.opacity!==undefined){if(c.kind==='audio')fail('Opacity requires a visual clip.');numeric(c.opacity,0,1,'opacity');}
     if(c.kind==='text'){
       if(typeof c.text!=='string'||c.text.length>8000) fail('Invalid title text.');
       for(const k of ['x','y']) if(c[k]!==undefined) numeric(c[k],0,1,k);
@@ -188,20 +191,27 @@ export function saveEdits(file,revision,operations) {
   });
   return state(file);
 }
-export function undo(file,revision){
+function restoreHistory(file,revision,forward){
   dbUse(file,()=>{
     const current=snapshot(file);if(current.revision!==revision)fail('Timeline changed. Reload first.',409);
     const hist=path.join(metaDir(file),'history'),cursor=path.join(hist,'cursor.json');
     const step=fs.existsSync(cursor)?readJSON(cursor):null;
-    if(!step?.entry||step.revision!==revision)fail('There is no saved edit to undo.',409);
-    const entry=readJSON(path.join(hist,step.entry+'.entry'));
+    const redo=step?.redo??[];
+    const id=forward?redo.at(-1):step?.entry;
+    if(!id||step.revision!==revision)fail('There is no saved edit to '+(forward?'redo.':'undo.'),409);
+    const entry=readJSON(path.join(hist,id+'.entry'));
+    if((forward?entry.before:entry.after)!==revision)fail('Timeline history has changed.',409);
+    const target=forward?entry.after:entry.before;
+    if(!forward)fs.copyFileSync(file,path.join(hist,revision+'.json'));
     const tmp=file+'.'+crypto.randomUUID()+'.tmp';
-    try{fs.copyFileSync(path.join(hist,entry.before+'.json'),tmp,fs.constants.COPYFILE_EXCL);fs.renameSync(tmp,file);}
+    try{fs.copyFileSync(path.join(hist,target+'.json'),tmp,fs.constants.COPYFILE_EXCL);fs.renameSync(tmp,file);}
     finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
-    atomicJSON(cursor,{revision:entry.before,entry:entry.previous});
+    atomicJSON(cursor,{revision:target,entry:forward?id:entry.previous,redo:forward?redo.slice(0,-1):[...redo,id]});
   });
   return state(file);
 }
+export const undo=(file,revision)=>restoreHistory(file,revision,false);
+export const redo=(file,revision)=>restoreHistory(file,revision,true);
 export function state(file) {
   const {project,revision}=snapshot(file);
   const rows=dbUse(file,db=>db.prepare('SELECT v,revision,filename FROM exports WHERE done=1 ORDER BY v DESC').all());
@@ -209,7 +219,7 @@ export function state(file) {
   const url=r=>r?'/exports/'+encodeURIComponent(r.filename)+'?project='+encodeURIComponent(projectId(file)):null;
   const cursor=path.join(metaDir(file),'history','cursor.json');
   const step=fs.existsSync(cursor)?readJSON(cursor):null;
-  return {project,revision,canUndo:Boolean(step?.entry&&step.revision===revision),projectId:projectId(file),preview:url(available.find(r=>r.revision===revision)),exportUrl:url(available[0]),
+  return {project,revision,canUndo:Boolean(step?.entry&&step.revision===revision),canRedo:Boolean(step?.redo?.length&&step.revision===revision),projectId:projectId(file),preview:url(available.find(r=>r.revision===revision)),exportUrl:url(available[0]),
     exports:available.map(r=>({version:r.v,filename:r.filename,url:url(r),current:r.revision===revision}))};
 }
 export const projectId=file=>digest(file).slice(0,20);

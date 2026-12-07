@@ -2,18 +2,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
-import {createProject,snapshot,assetsFor,saveEdits,undo,render,addFile,APP} from './project.mjs';
+import {createProject,snapshot,assetsFor,saveEdits,undo,redo,render,addFile,APP} from './project.mjs';
 import {startServer} from './server.mjs';
 import {runAssistant,codexExe} from './assistant.mjs';
 import {botBrief,botReply} from './grok-bot.mjs';
 import {editMode,setEditMode} from './edit-mode.mjs';
 import {currentProject,motionCli} from './motion-cli.mjs';
 import {motionCodexArgs} from './openmotion-workflow.mjs';
+import {buildVersion} from './build-version.mjs';
 const [command,...args]=process.argv.slice(2);
 const value=k=>args.includes(k)?args[args.indexOf(k)+1]:undefined;
 const log=x=>console.log(JSON.stringify(x,null,2));
 async function main(){
   if(!command||['help','--help','-h'].includes(command))return console.log(`Frame X · video editor
+  --version, version                 Print the Frame X application build
   open                               Launch the desktop editor
   mode [yolo|review]                 Set or show the desktop auto-apply preference
   codex <project>                    Open an interactive Codex editing session
@@ -34,8 +36,10 @@ async function main(){
   reply <request-id> <plan.json|->    Return the requested edit (or JSON on stdin)
   edit <project> <plan.json>          Apply {revision,operations} atomically
   undo [project]                      Restore the previous timeline revision
+  redo [project]                      Reapply the last undone edit
   render [project]                    Verify and export the next MP4 version
 A project may be its folder, Proyecto folder, frame-x.json, or "active" for the desktop project.`);
+  if(command==='version'||command==='--version')return console.log(await buildVersion());
   if(command==='motion')return motionCli(args);
   if(command==='mode')return log({mode:args.length?setEditMode(args[0]):editMode()});
   if(command==='open'){
@@ -93,6 +97,7 @@ A project may be its folder, Proyecto folder, frame-x.json, or "active" for the 
     return;
   }
   if(command==='undo')return log(undo(file,revision));
+  if(command==='redo')return log(redo(file,revision));
   if(command==='render')return log(await render(file,revision,s=>console.error(s)));
   throw Error('Unknown command. Run frame-x.mjs help.');
 }

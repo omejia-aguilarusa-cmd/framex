@@ -9,6 +9,7 @@ using System.Windows.Forms;
 static class FrameX {
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string UserData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Frame X");
+    static string Build;
     static string Endpoint(int port) { return "http://127.0.0.1:" + port; }
     static bool Healthy(int port) {
         try {
@@ -16,7 +17,7 @@ static class FrameX {
             req.Proxy=null; req.Timeout=650;
             using(var res=req.GetResponse())
             using(var reader=new StreamReader(res.GetResponseStream()))
-                return reader.ReadToEnd().Contains("\"build\":\"2026.12.07.7\"");
+                return reader.ReadToEnd().Contains("\"build\":\"" + Build + "\"");
         } catch { return false; }
     }
     static bool Free(int port) {
@@ -33,15 +34,25 @@ static class FrameX {
         return null;
     }
     static string Quote(string s) { return "\"" + s.Replace("\"","\\\"") + "\""; }
-    static void StartServer(int port) {
+    static ProcessStartInfo NodeCommand(string script, string args) {
         string node=Find("node.exe",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs","node.exe"));
         if(node==null)throw new Exception("Node.js is missing from this computer.");
-        var si=new ProcessStartInfo(node,Quote(Path.Combine(Root,"desktop.mjs"))+" "+port);
+        var si=new ProcessStartInfo(node,Quote(Path.Combine(Root,script))+" "+args);
         si.WorkingDirectory=Root; si.UseShellExecute=false; si.CreateNoWindow=true; si.WindowStyle=ProcessWindowStyle.Hidden;
-        Process.Start(si);
+        return si;
+    }
+    static string CurrentBuild() {
+        var si=NodeCommand("frame-x.mjs","--version");
+        si.RedirectStandardOutput=true;
+        using(var child=Process.Start(si)) {
+            string build=child.StandardOutput.ReadToEnd().Trim();
+            child.WaitForExit();
+            if(child.ExitCode!=0||build.Length==0)throw new Exception("Could not read the Frame X application version.");
+            return build;
+        }
     }
     static void LaunchAndWait(int port) {
-        StartServer(port);
+        Process.Start(NodeCommand("desktop.mjs",port.ToString()));
         var timer=Stopwatch.StartNew();
         while(!Healthy(port)&&timer.ElapsedMilliseconds<30000) Thread.Sleep(150);
         if(!Healthy(port))throw new Exception("The local editor did not start. See "+Path.Combine(UserData,"startup.log"));
@@ -56,6 +67,7 @@ static class FrameX {
     [STAThread] static void Main() {
         try {
             Directory.CreateDirectory(UserData);
+            Build=CurrentBuild();
             int port=4307;
             using(var mutex=new Mutex(false,"Local\\ORX-Frame-X-Launcher")) {
                 try { if(!mutex.WaitOne(45000))throw new Exception("Another Frame X launch is still in progress."); } catch(AbandonedMutexException) {}

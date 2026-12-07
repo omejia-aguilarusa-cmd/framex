@@ -56,6 +56,25 @@ def choose_stream(info, kind, src):
     raise ValueError(f"{src} has no {kind} stream")
 
 
+def caption_lines(text, font, width):
+    for paragraph in text.splitlines():
+        line = ""
+        for word in paragraph.split():
+            candidate = f"{line} {word}" if line else word
+            if font.getlength(candidate) <= width:
+                line = candidate
+                continue
+            if line:
+                yield line
+            line = ""
+            for char in word:
+                if line and font.getlength(line + char) > width:
+                    yield line
+                    line = ""
+                line += char
+        yield line
+
+
 def render_text(clip, size, path):
     content = clip.get("text")
     if not isinstance(content, str):
@@ -86,7 +105,8 @@ def render_text(clip, size, path):
     y = round(number(clip.get("y", .65), "y", minimum=0, maximum=1) * size[1])
     with Image.new("RGBA", size) as layer:
         draw = ImageDraw.Draw(layer)
-        for line in content.splitlines():
+        lines = caption_lines(content, font, max(1, size[0] * .96 - x)) if clip.get("role") == "caption" else content.splitlines()
+        for line in lines:
             draw.text((x, y), line, font=font, fill=color, anchor="la")
             y += round(pixels * 1.15)
         layer.save(path)
@@ -165,6 +185,11 @@ class Composition:
         if fade_in + fade_out > duration + .000001:
             raise ValueError(f"Fades exceed the duration of {clip['id']}")
         motion = clip.get("motion", "still")
+        effect = clip.get("effect", "none")
+        picture_filters = {"none": "", "grayscale": "hue=s=0,", "invert": "negate,", "flip-horizontal": "hflip,", "flip-vertical": "vflip,"}
+        if effect not in picture_filters or effect != "none" and kind not in ("video", "image"):
+            raise ValueError(f"Invalid picture effect on {clip['id']}")
+        opacity = number(clip.get("opacity", 1), "opacity", minimum=0, maximum=1)
         if motion not in ("still", "push-in", "pull-out") or kind != "image" and motion != "still":
             raise ValueError(f"Invalid motion on {clip['id']}")
         begin = first_frame(start, self.fps)
@@ -223,8 +248,10 @@ class Composition:
             envelope += f"fade=t=in:d={fade_in:.9f}:alpha=1,"
         if fade_out:
             envelope += f"fade=t=out:st={duration-fade_out:.9f}:d={fade_out:.9f}:alpha=1,"
+        opacity_filter = f"colorchannelmixer=aa={opacity},format=yuva420p," if opacity < 1 else ""
         self.filters.append(
-            f"[{src}]{chain}setsar=1,format=yuva420p,settb=1/({self.rate}),setpts=N,"
+            f"[{src}]{chain}{picture_filters[effect]}setsar=1,format=yuva420p,"
+            f"{opacity_filter}settb=1/({self.rate}),setpts=N,"
             f"{envelope}setpts=N+{begin}[v{index}]"
         )
         # Test halfway between ticks to avoid decimal comparisons at equality.

@@ -1,5 +1,6 @@
 * text=auto
 *.mjs text eol=lf
+/build-version.mjs export-subst
 *.js text eol=lf
 *.py text eol=lf
 *.json text eol=lf

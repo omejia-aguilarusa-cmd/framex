@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/edit-swarm.css">
   <link rel="stylesheet" href="/motion.css">
   <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/cut-workspace.css">
   <script type="module" src="/editor.js"></script>
 </head>
 <body>
@@ -34,6 +35,11 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M8 6H5v13h13v-3m-7-4 8-8m-6 0h6v6"/></symbol>
     <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
     <symbol id="i-split" viewBox="0 0 24 24"><circle cx="5" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><path d="m8 8 12 11M8 16 20 4"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10H6v4h4m8-4h-4v4h4"/></symbol>
+    <symbol id="i-motion" viewBox="0 0 24 24"><path d="m9 4 12 8-12 8zM3 8h3m-5 4h5m-3 4h3"/></symbol>
+    <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-5 5 5 5m-5-5h10a6 6 0 0 1 0 12"/></symbol>
   </svg>
   <header class="topbar">
     <div class="brand" aria-label="Frame X"><span class="logomark" aria-hidden="true"></span><span>Frame <b>X</b></span></div>
@@ -43,10 +49,17 @@
   </header>
   <main class="workspace">
     <aside class="left panel">
-      <div class="tabs"><button class="tab selected" id="agent-tab" aria-pressed="true"><svg><use href="#i-agent"></use></svg>Assistant</button><button class="tab" id="assets-tab" aria-pressed="false"><svg><use href="#i-assets"></use></svg>Media</button></div>
+      <nav class="tool-rail" aria-label="Editor tools">
+        <button id="assets-tab" aria-pressed="false"><svg><use href="#i-assets"></use></svg>Media</button>
+        <button id="sounds-tab" aria-pressed="false"><svg><use href="#i-audio"></use></svg>Sounds</button>
+        <button id="text-tab" aria-pressed="false"><svg><use href="#i-text"></use></svg>Text</button>
+        <button id="captions-tab" aria-pressed="false"><svg><use href="#i-captions"></use></svg>Captions</button>
+        <button id="effects-tab" aria-pressed="false"><svg><use href="#i-inspect"></use></svg>Effects</button>
+        <button id="motion-open" title="Motion library &amp; Studio"><svg><use href="#i-motion"></use></svg>Motion</button>
+        <button id="agent-tab" aria-pressed="true"><svg><use href="#i-agent"></use></svg>Assistant</button>
+      </nav>
       <div id="agent-pane" class="sidebar-content">
         <div class="subheading"><h2>Edit with AI</h2><button type="button" id="connections" class="secondary">Connections</button></div>
-        <button class="secondary" type="button" id="motion-open">Motion library &amp; Studio</button>
         <div id="motion-attached" aria-label="Resources attached to your brief"></div>
         <button type="button" id="visual-reference" class="secondary" title="Remove visual reference from brief" hidden></button>
         <form id="prompt-form">
@@ -64,6 +77,21 @@
         <section class="examples" id="examples"><h3>Try an edit</h3><button data-example="Add a title with the project name for the first two seconds.">Add an opening title <svg><use href="#i-arrow"></use></svg></button><button data-example="Baja la música al 60 % sin cambiar su duración.">Bajar la música <svg><use href="#i-arrow"></use></svg></button></section>
       </div>
       <div id="assets-pane" class="sidebar-content" hidden><div class="subheading"><h2>Project media</h2><button id="import" class="icon-button" title="Import media" aria-label="Import media"><svg><use href="#i-plus"></use></svg></button><input type="file" id="file" class="sr" accept="video/*,image/*,audio/*" multiple></div><div id="asset-list"></div><p id="asset-note" class="status" aria-live="polite"></p></div>
+      <section id="text-pane" class="sidebar-content" hidden><div class="subheading"><h2>Text</h2></div>
+        <div class="text-presets"><button data-title-style="title">Title</button><button data-title-style="subtitle">Subtitle</button><button data-title-style="lower">Lower third</button></div>
+      </section>
+      <section id="effects-pane" class="sidebar-content" hidden><div class="subheading"><h2>Picture effects</h2></div>
+        <p id="effect-target" class="tool-context"></p><div id="effect-options">
+        <button data-effect="none">Original</button><button data-effect="grayscale">Grayscale</button>
+        <button data-effect="invert">Invert colors</button><button data-effect="flip-horizontal">Flip horizontal</button><button data-effect="flip-vertical">Flip vertical</button>
+        </div>
+      </section>
+      <section id="captions-pane" class="sidebar-content" hidden><div class="subheading"><h2>Captions</h2></div>
+        <button class="primary" id="caption-import">Import SRT</button><input type="file" id="caption-file" accept=".srt" hidden>
+        <p class="tool-context">Each cue becomes an editable text clip. Longer files extend the timeline.</p>
+        <button class="secondary" id="caption-export" disabled>Download SRT</button><p id="caption-status" role="status" class="status"></p>
+        <div id="caption-list"></div>
+      </section>
     </aside>
     <section class="monitor panel" id="monitor">
       <div class="bar"><h2><svg><use href="#i-monitor"></use></svg>Monitor</h2><div class="monitor-meta"><span id="resolution"></span><button class="icon-button" id="fullscreen" aria-label="Expand monitor" title="Expand monitor"><svg><use href="#i-max"></use></svg></button></div></div>
@@ -71,7 +99,16 @@
       <div class="transport"><output id="clock">00:00:00</output><div class="playback"><button id="prev" class="icon-button" title="Previous frame" aria-label="Previous frame"><svg><use href="#i-prev"></use></svg></button><button id="play" class="play" title="Play or pause (Space)" aria-label="Play"><svg><use href="#i-play"></use></svg></button><button id="next" class="icon-button" title="Next frame" aria-label="Next frame"><svg><use href="#i-next"></use></svg></button></div><output id="total">00:00:00</output></div>
     </section>
     <aside class="right panel"><div class="bar"><h2><svg><use href="#i-inspect"></use></svg>Inspector</h2></div><div class="sidebar-content"><div class="inspect-head"><span class="clip-icon" id="kind-icon"></span><div><div id="clip-kind" class="muted"></div><h2 id="clip-name">Select a clip</h2></div></div><button type="button" id="comment-clip" class="secondary" hidden>Comment on this clip</button><form id="inspector"><div id="fields"></div><div id="inspect-actions" hidden><button id="save" type="submit" class="secondary">Save changes</button><button type="button" id="remove" class="icon-button" title="Remove clip" aria-label="Remove selected clip"><svg><use href="#i-remove"></use></svg></button></div></form><div id="inspect-status" aria-live="polite" class="status"></div></div></aside>
-    <section class="timeline panel"><div class="bar timeline-bar"><h2><svg><use href="#i-timeline"></use></svg>Timeline</h2><span id="clip-count"></span><div class="timeline-actions"><button class="secondary" id="add-title"><svg><use href="#i-plus"></use></svg>Title</button><button class="secondary" id="add-media"><svg><use href="#i-plus"></use></svg>Media</button></div></div><div id="timeline-scroll"><div id="ruler-row"><div class="lane-title">TIME</div><div id="ruler" role="slider" tabindex="0" aria-label="Playhead position" aria-valuemin="0"></div></div><div id="tracks"></div></div></section>
+    <section class="timeline panel"><div class="bar timeline-bar"><h2><svg><use href="#i-timeline"></use></svg>Timeline</h2><span id="clip-count"></span>
+      <div class="timeline-actions">
+        <button class="icon-button" id="split-clip" aria-label="Split selected clip" title="Split at playhead (S)" disabled><svg><use href="#i-split"></use></svg></button>
+        <button class="icon-button" id="duplicate-clip" aria-label="Duplicate selected clip" title="Duplicate clip (Ctrl+D)" disabled><svg><use href="#i-duplicate"></use></svg></button>
+        <button class="icon-button" id="delete-clip" aria-label="Delete selected clip" title="Delete clip (Delete)" disabled><svg><use href="#i-remove"></use></svg></button>
+        <button class="icon-button" id="snap-clips" aria-pressed="true" aria-label="Snap clips" title="Snap to clip edges and playhead"><svg><use href="#i-magnet"></use></svg></button>
+        <button class="secondary" id="add-title"><svg><use href="#i-plus"></use></svg>Title</button><button class="secondary" id="add-media"><svg><use href="#i-plus"></use></svg>Media</button>
+      </div>
+      <div class="timeline-zoom" role="group" aria-label="Timeline zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit" title="Fit full timeline" aria-label="Fit full timeline">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+      </div><div id="timeline-scroll"><div id="timeline-content"><div id="ruler-row"><div class="lane-title">Time</div><div id="ruler" role="slider" tabindex="0" aria-label="Playhead position" aria-valuemin="0"></div></div><div id="tracks"></div></div></div></section>
   </main>
   <div id="notice" role="status" hidden></div>
   <dialog id="motion-dialog" aria-labelledby="motion-title">
@@ -102,7 +139,7 @@
     <section data-tool-panel="exports"><div id="version-list"></div></section>
     <section data-tool-panel="timeline" hidden><label for="manifest-view">Project and revision</label><textarea id="manifest-view" rows="7" readonly spellcheck="false"></textarea><button type="button" id="manifest-download" class="secondary">Download snapshot</button>
       <label for="edit-plan">Apply an edit plan</label><textarea id="edit-plan" rows="4" spellcheck="false" placeholder='{"revision":"…","operations":[]}'></textarea><div class="tool-actions"><label class="secondary file-choice">Load JSON<input type="file" id="plan-file" accept=".json,application/json"></label><button class="primary" id="plan-apply" type="button">Apply plan</button></div></section>
-    <section data-tool-panel="library" hidden><h3>OpenMotion</h3><p id="install-info" class="tool-context"></p><button type="button" class="secondary" id="install-motion" disabled>Install production library</button></section>
+    <section data-tool-panel="library" hidden><p id="app-build" class="tool-context"></p><h3>OpenMotion</h3><p id="install-info" class="tool-context"></p><button type="button" class="secondary" id="install-motion" disabled>Install production library</button></section>
     <p class="status" role="status" id="workspace-status"></p>
   </dialog>
   <dialog id="open-project-dialog" class="tools-dialog" aria-labelledby="open-project-title"><header class="subheading"><h2 id="open-project-title">Open existing project</h2><button type="button" class="secondary" data-close>Close</button></header>

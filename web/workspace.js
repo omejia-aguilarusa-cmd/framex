@@ -29,6 +29,7 @@ export function installWorkspace({getState,request,waitJob,savePlan,openProject,
   }
   async function installView(){
     const data=await request('/api/motion/install-state');
+    label('app-build','Frame X build '+data.build);
     let info=data.runtime?'Studio and renderer are installed.':'Install the local Studio, renderer and reference media. The full download uses several gigabytes.';
     if(data.galleryCounts){
       const {films,results,posters}=data.galleryCounts;
