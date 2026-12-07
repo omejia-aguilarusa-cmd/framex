@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
-import { APP, PROJECTS, types, projectFile, projectId, createProject, safeName, state, snapshot, assetsFor, mediaPath, confined, addFile, saveEdits, undo, plan, render, exportsDir, fail } from './project.mjs';
+import { APP, PROJECTS, types, projectFile, projectId, createProject, safeName, state, snapshot, validate, assetsFor, mediaPath, confined, addFile, saveEdits, undo, plan, render, exportsDir, fail } from './project.mjs';
 import { runAssistant, codexStatus, startCodexLogin } from './assistant.mjs';
-import { botStatus, configureBot } from './grok-bot.mjs';
+import { botStatus, configureBot,botBrief,botReply } from './grok-bot.mjs';
 import { editMode, setEditMode } from './edit-mode.mjs';
 import {readOpenMotion,searchOpenMotion,resolveOpenMotionFile} from './openmotion-library.mjs';
 import {getComposition,createComposition,listCompositions,listCompositionTemplates} from './openmotion-composition.mjs';
-import {openMotionStudio} from './openmotion-studio.mjs';
+import {motionMcpConfig,openMotionStudio} from './openmotion-studio.mjs';
+import {analyzeReference,chooseManifest,installMotionResources,motionInstallState,openCodexTerminal} from './desktop-tools.mjs';
 import {renderCompositionAsset} from './openmotion-workflow.mjs';
 
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.ttf':'font/ttf','.ico':'image/x-icon','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime','.mkv':'video/x-matroska','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.flac':'audio/flac','.m4a':'audio/mp4','.aac':'audio/aac'};
@@ -50,7 +51,8 @@ export async function startServer(input,port=4307,rememberFile=null){
   function job(kind,fn){
     if([...jobs.values()].some(j=>j.kind===kind&&j.status==='running'))fail('A '+kind+' job is already running.',409);
     for(const [key,j] of jobs) if(j.status!=='running'&&jobs.size>60) jobs.delete(key);
-    const id=crypto.randomUUID(),j={id,kind,status:'running',message:kind==='agent'?'Preparing edit…':'Rendering MP4…'};
+    const initialMessage={agent:'Preparing edit…',setup:'Checking local motion resources…'};
+    const id=crypto.randomUUID(),j={id,kind,status:'running',message:initialMessage[kind]||'Rendering MP4…'};
     const controller=new AbortController();
     if(kind==='agent'||kind==='motion')controllers.set(id,controller);
     jobs.set(id,j);
@@ -70,7 +72,8 @@ export async function startServer(input,port=4307,rememberFile=null){
       const requested=req.headers['x-frame-x-project'] || (route.startsWith('/media/')?u.searchParams.get('project'):null);
       const file=requested?(choices().get(requested)??fail('Project not found.',404)):active;
       if(req.method==='GET'||req.method==='HEAD'){
-        if(route==='/api/health')return send(res,{app:'Frame X',version:3,build:'2026.12.07.5'});
+        if(route==='/api/health')return send(res,{app:'Frame X',version:3,build:'2026.12.07.7'});
+        if(route==='/api/motion/install-state')return send(res,motionInstallState());
         if(route==='/api/motion/search')return send(res,searchOpenMotion({query:u.searchParams.get('q')||'',kind:u.searchParams.get('kind')||'',limit:24,offset:Number(u.searchParams.get('offset')||0)}));
         if(route==='/api/motion/resource')return send(res,readOpenMotion(u.searchParams.get('id'),u.searchParams.get('file')||undefined));
         if(route==='/api/motion/image'){
@@ -101,7 +104,7 @@ export async function startServer(input,port=4307,rememberFile=null){
         }
         if(route==='/favicon.ico')return serveFile(req,res,path.join(APP,'frame-x.ico'));
         if(route==='/fonts/PlayfairDisplay.ttf'||route==='/fonts/PlayfairDisplay-Italic.ttf')return serveFile(req,res,path.join(APP,route.slice(1)));
-        if(['/','/index.html','/editor.js','/editor.css','/motion.js','/motion.css','/edit-swarm.js','/edit-swarm.css'].includes(route))return serveFile(req,res,path.join(APP,'web',route==='/'?'index.html':route.slice(1)));
+        if(['/','/index.html','/editor.js','/editor.css','/workspace.js','/workspace.css','/motion.js','/motion.css','/edit-swarm.js','/edit-swarm.css'].includes(route))return serveFile(req,res,path.join(APP,'web',route==='/'?'index.html':route.slice(1)));
         fail('Not found.',404);
       }
       if(req.method!=='POST')fail('Unsupported method.',405);
@@ -111,8 +114,18 @@ export async function startServer(input,port=4307,rememberFile=null){
         try {await pipeline(req,fs.createWriteStream(upload,{flags:'wx'}));return send(res,{asset:addFile(file,upload,name)});}finally{fs.rmSync(temp,{recursive:true,force:true});}
       }
       const data=await body(req);
+      if(route==='/api/motion/analyze')return send(res,await analyzeReference(file,data.src));
+      if(route==='/api/motion/mcp')return send(res,motionMcpConfig(file));
+      if(route==='/api/motion/install')return send(res,job('setup',j=>installMotionResources(msg=>j.message=msg)),202);
+      if(route==='/api/pick-manifest')return send(res,{path:await chooseManifest()});
+      if(route==='/api/codex-terminal')return send(res,await openCodexTerminal(file));
+      if(route==='/api/bot/brief'||route==='/api/bot/reply'){
+        const brief=botBrief(data.ticket);
+        if(brief.file!==file)fail('This request belongs to another project.',409);
+        return send(res,route==='/api/bot/brief'?brief:botReply(data.ticket,data.plan));
+      }
       if(route==='/api/motion/studio')return send(res,await openMotionStudio(file,data.id?getComposition(file,data.id):undefined));
-      if(route==='/api/motion/create')return send(res,await createComposition(file,{templateId:data.templateId,name:data.name}));
+      if(route==='/api/motion/create')return send(res,await createComposition(file,{templateId:data.templateId,html:data.html,assets:data.assets,name:data.name}));
       if(route==='/api/codex-login')return send(res,await startCodexLogin());
       if(route==='/api/mode')return send(res,{mode:setEditMode(data.mode)});
       if(route==='/api/connections')return send(res,configureBot(data));
@@ -123,11 +136,21 @@ export async function startServer(input,port=4307,rememberFile=null){
       }
       if(route==='/api/open'||route==='/api/new'){
         let next;
-        if(route==='/api/open') next=choices().get(data.id)??fail('Project not found.',404);
-        else next=createProject(path.join(PROJECTS,safeName(data.name)),data.name,data);
-        memo.set(projectId(active),active);active=next;
-        if(rememberFile){const tmp=rememberFile+'.'+crypto.randomUUID()+'.tmp';try{fs.writeFileSync(tmp,active,{flag:'wx'});fs.renameSync(tmp,rememberFile);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}}
-        return send(res,state(active));
+        if(route==='/api/open'){
+          if(data.path!==undefined){
+            if(typeof data.path!=='string'||!path.isAbsolute(data.path)||/^[\\/]{2}/.test(data.path))fail('Enter an absolute local project folder or frame-x.json path.');
+            next=projectFile(data.path);validate(snapshot(next).project);
+          }else next=choices().get(data.id)??fail('Project not found.',404);
+        }else{
+          const name=safeName(data.name);
+          if(data.folder!==undefined&&typeof data.folder!=='string')fail('Enter a local project folder.');
+          const folder=data.folder?.trim()||path.join(PROJECTS,name);
+          if(!path.isAbsolute(folder)||/^[\\/]{2}/.test(folder))fail('Enter an absolute local project folder.');
+          next=createProject(folder,name,data);
+        }
+        const nextState=state(next);
+        if(rememberFile){const tmp=rememberFile+'.'+crypto.randomUUID()+'.tmp';try{fs.writeFileSync(tmp,next,{flag:'wx'});fs.renameSync(tmp,rememberFile);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}}
+        memo.set(projectId(active),active);active=next;return send(res,nextState);
       }
       const start=snapshot(file);
       if(data.revision!==start.revision)fail('Timeline changed. Reload the project.',409);

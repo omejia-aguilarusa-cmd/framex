@@ -1,4 +1,5 @@
 import {installMotion} from './motion.js';
+import {installWorkspace} from './workspace.js';
 import {installEditSwarm} from './edit-swarm.js';
 const swarm=installEditSwarm();
 const $ = id => document.getElementById(id);
@@ -404,6 +405,9 @@ function previewAsset(a){
   if(!use){use=element('button','secondary','Use as visual reference');use.id='use-reference';surface.before(use);}
   use.hidden=!['video','image'].includes(a.kind);
   use.onclick=()=>{setReference(a);dialog.close();pane('agent');$('prompt').focus();};
+  let inspect=$('inspect-reference');
+  if(!inspect){inspect=element('button','secondary','Inspect frames');inspect.id='inspect-reference';surface.before(inspect);}
+  inspect.hidden=use.hidden;inspect.onclick=()=>workspace.sheet(a.src);
   const el=element(a.kind==='image'?'img':a.kind);
   if(a.kind==='image')el.alt=a.name||'';else{el.controls=true;el.playsInline=true;el.preload='metadata';}
   el.src=mediaURL(a.src);surface.append(el);stop();dialog.showModal();$('close-audition').focus();
@@ -478,17 +482,18 @@ $('prompt-form').onsubmit=async e=>{
   if(!(await persistInspector())||busyAgent)return;
   stop();clearProposal();const rev=state.revision;
   const context={clipId:targetClip,playhead:time}, provider=$('provider').value, apply=$('auto-apply').checked;
+  const exportMP4=e.submitter?.id==='produce';
   setAgentBusy(true);status('agent-status','Preparing edit…');
   try{
-    const {id}=await request('/api/agent',{revision:rev,prompt,context,provider,apply,resources:motion.ids(),reference:visualReference});
+    const {id}=await request('/api/agent',{revision:rev,prompt,context,provider,apply,exportMP4,resources:motion.ids(),reference:visualReference});
     await watchAgent(id,prompt,{apply,clipId:context.clipId});
   }catch(err){status('agent-status',err.message,true);}finally{setAgentBusy(false);}
 };
 function setAgentBusy(on){
-  busyAgent=on;$('ask').disabled=on;$('provider').disabled=on;$('auto-apply').disabled=on;
+  busyAgent=on;$('ask').disabled=on;$('produce').disabled=on;$('provider').disabled=on;$('auto-apply').disabled=on;
   $('inspector').inert=on;
   if(!on){
-    agentJob=null;$('bot-link').hidden=true;$('cancel-agent').hidden=true;
+    agentJob=null;workspace.setTicket(null);$('bot-link').hidden=true;$('cancel-agent').hidden=true;
     sessionStorage.removeItem('framex-job-'+state.projectId);
   }
 }
@@ -498,7 +503,10 @@ async function watchAgent(id,prompt,activity){
     const finish=activity?.apply?swarm.begin($('ruler'),activity.clipId):()=>{};
     const result=await job(id,(msg,j)=>{
       status('agent-status',msg||'Preparing edit…');
-      if(j.botLink?.startsWith('grokbot://app/v1/prompt?')){$('bot-link').href=j.botLink;$('bot-link').hidden=false;}
+      if(j.botTicket)workspace.setTicket(j.botTicket);
+      if(j.botLink?.startsWith('grokbot://app/v1/prompt?')){
+        $('bot-link').href=j.botLink;$('bot-link').hidden=false;
+      }
     }).finally(finish);
     if(result.applied||result.export){
       showProject(await request('/api/project'));await refreshAssets();
@@ -507,6 +515,7 @@ async function watchAgent(id,prompt,activity){
     }
     if(!result.proposal?.operations?.length&&!result.proposal?.exportMP4){status('agent-status',result.proposal?.summary||result.message||'No edits proposed.');return;}
     proposal=result.proposal;proposalRevision=result.revision;$('proposal-summary').textContent=proposal.summary||'';
+    $('apply-proposal').textContent=proposal.exportMP4?'Apply and export MP4':'Apply edits';
     $('proposal-ops').replaceChildren(...proposal.operations.map(op=>element('li','',editDescription(op))));
     $('proposal').hidden=false;$('examples').hidden=true;
     const provider=result.provider||proposal.provider;
@@ -581,6 +590,7 @@ function openSettings(mode){
   const dialog=$('project-options'),form=$('settings-form'), p=state.project;
   const fresh=mode==='new';$('settings-title').textContent=fresh?'New project':'Project settings';$('settings-save').textContent=fresh?'Create project':'Save settings';
   form.dataset.mode=mode;
+  $('new-project-folder').hidden=!fresh;form.elements.folder.disabled=!fresh;form.elements.folder.value='';
   for(const [key,defaultValue] of Object.entries({name:'',width:1080,height:1920,fps:30,duration:15})){
     form.elements.namedItem(key).value=fresh?defaultValue:p[key];
   }
@@ -593,8 +603,7 @@ $('settings-form').onsubmit=async e=>{
   for(const k of ['width','height','fps','duration'])values[k]=Number(values[k]);
   try{
     if(form.dataset.mode==='new'){
-      const next=await request('/api/new',values);stop();time=0;selected=null;clearProposal();status('agent-status','');$('prompt').value='';
-      showProject(next);seek(0,true);await Promise.all([refreshProjects(),refreshAssets()]);
+      await switchProject(await request('/api/new',values));
     }else{
       if(!(await persistInspector()))return;
       const changes=Object.fromEntries(Object.entries(values).filter(([k,v])=>v!==state.project[k]));
@@ -604,6 +613,10 @@ $('settings-form').onsubmit=async e=>{
   }catch(err){status('settings-status',err.message,true);}
 };
 
+async function switchProject(sheet){
+  stop();time=0;selected=null;clearProposal();status('agent-status','');status('inspect-status','');$('prompt').value='';
+  showProject(sheet);seek(0,true);await Promise.all([refreshProjects(),refreshAssets()]);
+}
 function projectPicker(){
   const wrap=$('project-name').parentElement;
   const select=element('select','project-picker');select.id='project-picker';select.setAttribute('aria-label','Open a Frame X project');wrap.append(select);
@@ -615,15 +628,17 @@ function projectPicker(){
       let sheet;
       if(wanted==='__new_project__'){
         openSettings('new');return;
+      }else if(wanted==='__open_project__'){
+        select.value=state.projectId;workspace.chooseProject();return;
       }else sheet=await request('/api/open',{id:wanted});
-      stop();time=0;selected=null;clearProposal();status('agent-status','');status('inspect-status','');$('prompt').value='';
-      showProject(sheet);seek(0,true);await Promise.all([refreshProjects(),refreshAssets()]);
+      await switchProject(sheet);
     }catch(e){toast(e.message,true);await refreshProjects();}
   };
 }
 async function refreshProjects(){
   const data=await request('/api/projects'),select=$('project-picker');select.replaceChildren();
   for(const p of data.projects??[]){const opt=element('option','',p.name);opt.value=p.id;select.append(opt);}
+  select.add(new Option('Open existing project…','__open_project__'));
   const add=element('option','','+ New project…');add.value='__new_project__';select.append(add);select.value=data.active;
   $('project-name').classList.add('sr');
 }
@@ -642,7 +657,7 @@ async function init(){
   }
 }
 const savedProvider=localStorage.getItem('framex-provider');
-if(['codex','grokbot','local'].includes(savedProvider))$('provider').value=savedProvider;
+if(['codex','grokbot','local','rules'].includes(savedProvider))$('provider').value=savedProvider;
 $('provider').onchange=()=>localStorage.setItem('framex-provider',$('provider').value);
 let updatingMode=false;
 $('auto-apply').onchange=async()=>{
@@ -672,9 +687,14 @@ function showCodexStatus(account){
 $('codex-login').onclick=async()=>{
   try{showCodexStatus(await request('/api/codex-login',{}));}catch(e){status('codex-state',e.message,true);}
 };
+let connectionRequest=0;
 $('connections').onclick=async()=>{
-  try{showConnection(await request('/api/connections'));$('connection-dialog').showModal();}
-  catch(e){toast(e.message,true);}
+  const token=++connectionRequest;
+  $('connection-dialog').showModal();$('connection-form').inert=true;
+  status('codex-state','Checking account…');status('terminal-status','');$('codex-login').hidden=true;
+  try{const data=await request('/api/connections');if(token===connectionRequest)showConnection(data);}
+  catch(e){if(token===connectionRequest)status('connection-state',e.message,true);}
+  finally{if(token===connectionRequest)$('connection-form').inert=false;}
 };
 $('connections-close').onclick=()=>$('connection-dialog').close();
 async function saveConnection(disconnect){
@@ -700,8 +720,14 @@ async function refreshExternal(){
   }catch{}finally{refreshing=false;}
 }
 setInterval(refreshExternal,2500);window.addEventListener('focus',refreshExternal);
-const motion=installMotion({getState:()=>state,request,waitJob:job,prepare:persistInspector,
+const motion=installMotion({getState:()=>state,getAssets:()=>assets,request,waitJob:job,prepare:persistInspector,
+  showSheet:src=>workspace.sheet(src),
   beginPlacement:node=>swarm.begin(node),
-  refresh:async next=>{showProject(next);await refreshAssets();},focusPrompt:()=>{pane('agent');$('prompt').focus();},
+  refresh:async next=>{if(next)showProject(next);await refreshAssets();},focusPrompt:()=>{pane('agent');$('prompt').focus();},
   playhead:()=>time,onNotice:toast});
+const workspace=installWorkspace({getState:()=>state,request,waitJob:job,refreshScenes:()=>motion.reload(),
+  savePlan:async plan=>{
+    if(dirty||busyAgent||busyExport||proposal)throw Error('Finish the pending edit before applying a JSON plan.');
+    const next=await saveOps(plan.operations,plan.revision);await refreshAssets();return next;
+  },openProject:async path=>switchProject(await request('/api/open',{path}))});
 init();

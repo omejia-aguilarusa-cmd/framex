@@ -15,8 +15,11 @@ const registryCache = path.join(APP,'third-party','openmotion-registry');
 const registryManifest = path.join(registryCache,'manifest.json');
 // The pinned Shaders 4.0 bundle exposes buildReady.shaders and hf-seek/waitUntil.
 const nativeShaderDigest = '6ad60b5fe00c6f092ddc9ccc6138743d89401e2886d550b275fc8ce0d0345f2d';
-const { localize } = fs.existsSync(remixPack)
-  ? await import('./third-party/openmotion/library/skills/openmotion-design-remix/scripts/localize.mjs') : {};
+let localize;
+export async function reloadMotionSources(){
+  if(fs.existsSync(remixPack))({localize}=await import('./third-party/openmotion/library/skills/openmotion-design-remix/scripts/localize.mjs'));
+  cachedTemplates=undefined;registryVersion=undefined;registryPlans=new Map();
+}
 const run = promisify(execFile);
 const examples = new Map([
   ['example-motion-studies', ['examples/motion-studies','Motion Studies']],
@@ -132,6 +135,7 @@ function templates() {
   return result;
 }
 let cachedTemplates, registryVersion, registryPlans=new Map();
+await reloadMotionSources();
 
 // Promote full, seekable films with packaged dependencies. The native shader
 // bundle implements hf-seek and waits for its WebGPU frame through waitUntil.

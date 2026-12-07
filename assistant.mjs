@@ -159,9 +159,10 @@ export async function runAssistant(file, options, progress = () => {}, signal) {
     await prepare(proposal);
   }
   const applied = options.apply === true && proposal.operations.length > 0;
+  if(options.exportMP4===true&&proposal.operations.length)proposal.exportMP4=true;
   const result = {proposal,revision,applied,message:proposal.summary};
   if (applied) result.state = saveEdits(file,revision,proposal.operations);
-  if(options.apply===true && (proposal.exportMP4===true || (options.exportMP4===true && applied))){
+  if(options.apply===true && proposal.exportMP4===true){
     try{
       result.export=await render(file,result.state?.revision??revision,message=>progress({message}));
     }catch(e){throw new Error((applied?'Timeline edits were saved. ':'')+'Export failed: '+e.message);}

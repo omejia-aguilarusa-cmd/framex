@@ -204,12 +204,13 @@ export function undo(file,revision){
 }
 export function state(file) {
   const {project,revision}=snapshot(file);
-  const rows=dbUse(file,db=>db.prepare('SELECT revision,filename FROM exports WHERE done=1 ORDER BY v DESC').all());
+  const rows=dbUse(file,db=>db.prepare('SELECT v,revision,filename FROM exports WHERE done=1 ORDER BY v DESC').all());
   const available=rows.filter(r=>fs.existsSync(path.join(exportsDir(file),r.filename)));
   const url=r=>r?'/exports/'+encodeURIComponent(r.filename)+'?project='+encodeURIComponent(projectId(file)):null;
   const cursor=path.join(metaDir(file),'history','cursor.json');
   const step=fs.existsSync(cursor)?readJSON(cursor):null;
-  return {project,revision,canUndo:Boolean(step?.entry&&step.revision===revision),projectId:projectId(file),preview:url(available.find(r=>r.revision===revision)),exportUrl:url(available[0])};
+  return {project,revision,canUndo:Boolean(step?.entry&&step.revision===revision),projectId:projectId(file),preview:url(available.find(r=>r.revision===revision)),exportUrl:url(available[0]),
+    exports:available.map(r=>({version:r.v,filename:r.filename,url:url(r),current:r.revision===revision}))};
 }
 export const projectId=file=>digest(file).slice(0,20);
 export function createProject(folder,name,options={}){

@@ -435,8 +435,9 @@ export function createOpenMotionCatalog(checkout=OPENMOTION_ROOT){
   }
   return {search,read,resolveFile};
 }
-const library=createOpenMotionCatalog();
-export const searchOpenMotion=library.search;
-export const readOpenMotion=library.read;
-export const resolveOpenMotionFile=library.resolveFile;
+let library=createOpenMotionCatalog();
+export function reloadMotionCatalog(){library=createOpenMotionCatalog();}
+export const searchOpenMotion=(...args)=>library.search(...args);
+export const readOpenMotion=(...args)=>library.read(...args);
+export const resolveOpenMotionFile=(...args)=>library.resolveFile(...args);
 
