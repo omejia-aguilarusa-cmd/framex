@@ -1,0 +1,83 @@
+.edit-swarm {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  user-select: none;
+  color: #c1ef80;
+  overflow: visible;
+  animation: swarm-life 1.8s linear both;
+}
+.edit-swarm * { pointer-events: none; box-sizing: border-box; }
+.swarm-frame {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #c1ef8014, transparent 60%);
+  animation: swarm-draw .72s cubic-bezier(.2,.75,.25,1) both;
+}
+.swarm-frame::before, .swarm-frame::after {
+  content: ""; position: absolute; width: 5px; height: 5px;
+  background: #232922; border: 1px solid currentColor;
+}
+.swarm-frame::before { top: -3px; left: -3px; }
+.swarm-frame::after { bottom: -3px; right: -3px; }
+.swarm-hand {
+  position: absolute; display: block; width: 19px; height: 23px; left: 0; top: 0;
+  color: #c1ef80; --dx: -27px; --dy: -17px; --rest-x: -2px; --rest-y: -2px;
+  filter: drop-shadow(0 1px 1px #111b);
+  animation: swarm-arrive 1.34s cubic-bezier(.24,.7,.25,1) both;
+}
+.swarm-hand:nth-child(3) {
+  left: 100%; top: 100%; color: #90d7fa; --dx: 32px; --dy: -12px;
+  --rest-x: -4px; --rest-y: -4px; animation-delay: 90ms;
+}
+.swarm-hand:nth-child(4) {
+  left: 46%; top: 100%; color: #ecaaed; --dx: -14px; --dy: 25px;
+  --rest-x: 6px; --rest-y: 1px; animation-delay: 160ms;
+}
+.swarm-arrow {
+  display: block; width: 15px; height: 20px; background: currentColor;
+  clip-path: polygon(1% 1%, 94% 53%, 56% 60%, 75% 91%, 55% 100%, 36% 66%, 10% 92%);
+}
+.swarm-cross, .swarm-ibeam {
+  display: block; width: 15px; height: 15px; transform: translate(-50%,-50%);
+  background: linear-gradient(currentColor,currentColor) center / 2px 100% no-repeat,
+              linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat;
+}
+.swarm-ibeam {
+  width: 8px; height: 17px;
+  background: linear-gradient(currentColor,currentColor) center / 2px 100% no-repeat,
+              linear-gradient(currentColor,currentColor) top / 100% 2px no-repeat,
+              linear-gradient(currentColor,currentColor) bottom / 100% 2px no-repeat;
+}
+.edit-swarm[data-action="remove"] { color: #f6a6a2; }
+.edit-swarm[data-surface="preview"] .swarm-frame { border: 0; border-bottom: 1px solid currentColor; background: transparent; border-radius: 0; }
+.edit-swarm[data-surface="preview"] .swarm-frame::before,
+.edit-swarm[data-surface="preview"] .swarm-frame::after { display: none; }
+.edit-swarm[data-surface="preview"] .swarm-hand { left: 100%; top: 80%; }
+.edit-swarm[data-action="remove"] .swarm-frame { border-style: dashed; animation: swarm-erase 1.5s ease both; }
+.edit-swarm[data-phase="working"] { animation: none; }
+.edit-swarm[data-phase="working"] .swarm-frame { opacity: .55; border-style: dashed; }
+.edit-swarm[data-phase="working"] .swarm-hand { animation: swarm-hover 2.6s ease-in-out infinite alternate; }
+.edit-swarm[data-phase="working"] .swarm-hand:nth-child(3) { animation-delay: -.85s; }
+.edit-swarm[data-phase="working"] .swarm-hand:nth-child(4) { animation-delay: -1.6s; }
+@keyframes swarm-life { 0% { opacity: 0; } 8%,78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes swarm-draw { from { transform: translate(var(--from-x),var(--from-y)) scaleX(.06); opacity: .1; } to { transform: none; opacity: 1; } }
+@keyframes swarm-erase { 0%,30% { transform: none; } 90%,100% { transform: scaleX(.05); opacity: 0; } }
+@keyframes swarm-arrive {
+  0% { transform: translate(calc(var(--from-x) + var(--dx)),calc(var(--from-y) + var(--dy))) rotate(-12deg); }
+  48% { transform: translate(0,0); }
+  64% { transform: scale(.84); }
+  88%,100% { transform: translate(var(--rest-x),var(--rest-y)); }
+}
+@keyframes swarm-hover {
+  0% { transform: translate(var(--dx),var(--rest-y)) rotate(-7deg); }
+  45% { transform: translate(var(--rest-x),var(--dy)); }
+  100% { transform: translate(0,0) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edit-swarm, .edit-swarm .swarm-frame { animation: none !important; }
+  .edit-swarm .swarm-hand { display: none; }
+}

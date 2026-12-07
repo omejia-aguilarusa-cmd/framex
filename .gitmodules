@@ -1,0 +1,8 @@
+[submodule "openmotion"]
+	path = third-party/openmotion
+	url = https://github.com/nexu-io/openmotion.git
+	ignore = untracked
+[submodule "openmotion-local"]
+	path = third-party/openmotion-local
+	url = https://github.com/nexu-io/openmotion.git
+	ignore = untracked

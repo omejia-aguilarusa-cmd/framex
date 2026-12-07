@@ -1,0 +1,15 @@
+#motion-dialog{width:min(920px,94vw);height:min(680px,88dvh);max-width:94vw;max-height:88dvh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;overflow:hidden}
+#motion-dialog[open]{display:flex;flex-direction:column;gap:10px}#motion-dialog::backdrop{background:#090a0bbf}
+#motion-dialog header{margin:0}#motion-title{font-size:21px}#motion-project,#motion-status,.scene-row small,.motion-result small{color:var(--dim);font-size:12px}
+#motion-dialog .tabs{padding:0;height:38px}#motion-search-pane,#motion-scenes-pane{min-height:0;flex:1;display:flex;flex-direction:column;gap:10px}
+#motion-search-form,.motion-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#motion-query{flex:1;min-width:130px}
+#motion-dialog input,#motion-dialog select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:7px;min-width:0;max-width:100%}
+#motion-columns{min-height:0;flex:1;display:grid;grid-template-columns:minmax(150px,.8fr) minmax(230px,1.35fr);gap:18px}
+#motion-columns>*,#motion-scene-list{overflow:auto;scrollbar-width:thin}
+#motion-results{display:grid;gap:3px}.motion-result{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line)}
+.motion-result:hover,.motion-result:focus-visible{background:var(--surface)}#motion-detail h3{font-size:17px}#motion-detail p{color:var(--dim);margin:6px 0 10px}
+#motion-detail pre{font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}#motion-detail img{display:block;margin:12px 0;max-width:100%;max-height:150px;object-fit:contain}
+#motion-detail select{margin-top:10px}#motion-attached{display:flex;gap:3px;flex-wrap:wrap}#motion-attached button{font-size:10px}#motion-open,#motion-attached:not(:empty){margin-bottom:10px}
+#motion-detail video{display:block;margin:6px 0 12px;max-width:100%;max-height:260px;background:#111}
+.scene-row{display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding:9px 0}.scene-row>div{flex:1}.scene-row small{display:block}
+@media(max-width:620px){#motion-columns{grid-template-columns:1fr;grid-template-rows:minmax(90px,.8fr) minmax(130px,1.2fr);gap:8px}.scene-row{flex-wrap:wrap}}
