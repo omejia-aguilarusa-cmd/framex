@@ -3,14 +3,16 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
   const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const button=(label,click)=>{const b=el('button',label);b.type='button';b.className='secondary';b.onclick=click;return b;};
   const attached=new Map();
-  let owner, queryNumber=0,detailNumber=0,offset=0,timer,busy=false;
+  let owner, queryNumber=0,detailNumber=0,offset=0,timer,busy=false,currentPane='browse';
+  let synthesisModes=[],synthesisJob,paintedMask;
   const status=msg=>{$('motion-status').textContent=msg||'';};
   const pauseFilms=()=>$('motion-detail').querySelectorAll('video').forEach(video=>video.pause());
   const pane=which=>{
-    const browse=which==='browse';
-    if(!browse)pauseFilms();
-    $('motion-search-pane').hidden=!browse;$('motion-scenes-pane').hidden=browse;
-    for(const [id,on] of [['motion-browse',browse],['motion-scenes',!browse]]){
+    currentPane=which;
+    if(which!=='browse')pauseFilms();
+    for(const [name,panel] of [['browse','search'],['scenes','scenes'],['synthesis','synthesis']]){
+      const id='motion-'+name,on=which===name;
+      $('motion-'+panel+'-pane').hidden=!on;
       $(id).classList.toggle('selected',on);$(id).setAttribute('aria-pressed',String(on));
     }
     status('');
@@ -23,7 +25,7 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
   }
   function bindProject(){
     const id=getState()?.projectId;
-    if(owner!==id){owner=id;attached.clear();chips();$('motion-studio-link').hidden=true;}
+    if(owner!==id){owner=id;attached.clear();chips();$('motion-studio-link').hidden=true;$('synthesis-form').reset();paintedMask=null;}
   }
   async function task(fn){
     if(busy)return;
@@ -35,7 +37,7 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
     const q=new URLSearchParams({q:$('motion-query').value,kind:$('motion-kind').value,offset:String(append?offset:0)});
     try{
       const data=await request('/api/motion/search?'+q);
-      if(seq!==queryNumber)return;
+      if(seq!==queryNumber||currentPane!=='browse')return;
       if(!append){$('motion-results').replaceChildren();offset=0;}
       if($('motion-kind').options.length===1){
         for(const k of Object.keys(data.counts))$('motion-kind').add(new Option(k[0].toUpperCase()+k.slice(1),k));
@@ -48,7 +50,7 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
       offset+=data.items.length;$('motion-more').hidden=offset>=data.total;
       if(!data.total)$('motion-results').append(el('p','No matching resources.'));
       status(data.total.toLocaleString()+' resources');
-    }catch(e){if(seq===queryNumber)status(e.message);}
+    }catch(e){if(seq===queryNumber&&currentPane==='browse')status(e.message);}
   }
   async function showDetail(id,file){
     const seq=++detailNumber,q=new URLSearchParams({id});if(file)q.set('file',file);
@@ -145,6 +147,126 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
       }finally{finish();}
     });
   }
+  const synthesis=$('synthesis-form');
+  const field=name=>synthesis.elements.namedItem(name);
+  const chooseMode=()=>synthesisModes.find(mode=>mode.id===field('mode').value);
+  function mediaChoices(){
+    const media=getAssets().filter(asset=>asset.source==='project');
+    for(const name of ['source','target','mask','image','secondImage']){
+      const select=field(name),previous=select.value;
+      const kind=name==='source'?'video':'image';
+      select.replaceChildren(new Option(name==='secondImage'?'None':'Choose '+kind,''),
+        ...media.filter(asset=>asset.kind===kind).map(asset=>new Option(asset.name,asset.src)));
+      select.value=[...select.options].some(option=>option.value===previous)?previous:'';
+    }
+  }
+  function synthesisFields(){
+    const mode=chooseMode();
+    const show={target:mode?.target,image:mode?.image,mask:mode?.mask,prompt:mode?.engine==='motionclone',seed:mode&&!mode.target};
+    for(const group of synthesis.querySelectorAll('[data-synthesis]')){
+      group.hidden=!show[group.dataset.synthesis];
+      for(const control of group.querySelectorAll('input,select,button'))control.disabled=group.hidden;
+    }
+    field('target').required=!!show.target;field('image').required=!!show.image;
+    field('mask').required=!!show.mask;field('prompt').required=!!show.prompt;
+    field('resolution').max=mode?.resolution??'';field('resolution').placeholder=mode?.resolution??'';
+    field('steps').min=mode?.mask?1:2;field('steps').max=mode?.steps??'';field('steps').placeholder=mode?.steps??'';
+    $('synthesis-image-label').firstElementChild.textContent=mode?.mask?'Character reference':'Conditioning image';
+    $('synthesis-setup').textContent=mode?.message||'';
+    $('synthesis-run').disabled=!mode?.available||Boolean(synthesisJob);
+    $('synthesis-cancel').hidden=!synthesisJob;
+  }
+  async function synthesisWorkspace(){
+    const project=getState()?.projectId;
+    synthesisFields();
+    const data=await request('/api/motion/synthesis');
+    if(project!==getState()?.projectId||currentPane!=='synthesis')return;
+    const previous=field('mode').value;
+    synthesisModes=data.modes;
+    field('mode').replaceChildren(...synthesisModes.map(mode=>new Option(mode.label,mode.id)));
+    if(synthesisModes.some(mode=>mode.id===previous))field('mode').value=previous;
+    mediaChoices();synthesisFields();
+  }
+  synthesis.onsubmit=e=>{
+    e.preventDefault();
+    task(async()=>{
+      if(!chooseMode()?.available)return;
+      const options=Object.fromEntries(new FormData(synthesis));
+      for(const key of ['from','duration','strength','seed','resolution','steps','guidance']){
+        if(options[key])options[key]=Number(options[key]);else delete options[key];
+      }
+      const place=field('place').checked;
+      if(place&&!await prepare())return;
+      const state=getState();
+      $('synthesis-run').disabled=true;
+      status('Preparing motion transfer…');
+      try{
+        const {id}=await request('/api/motion/synthesis',{...options,place,keepAudio:field('keepAudio').checked,
+          revision:state.revision,playhead:playhead()});
+        synthesisJob=id;synthesisFields();
+        const result=await waitJob(id,message=>{if(currentPane==='synthesis')status(message);});
+        if(getState().projectId!==state.projectId)return;
+        await refresh(result.state);
+        mediaChoices();
+        const message=result.placementMessage||(result.state?'Generated clip added to the timeline.':'Generated clip saved to project media.');
+        if(currentPane==='synthesis')status(message);
+        onNotice(message);
+      }finally{synthesisJob=null;synthesisFields();}
+    });
+  };
+  $('synthesis-cancel').onclick=async()=>{
+    if(!synthesisJob)return;
+    try{await request('/api/cancel',{id:synthesisJob});}catch(error){status(error.message);}
+  };
+  field('mode').onchange=synthesisFields;
+  for(const name of ['source','from'])field(name).onchange=()=>{
+    if(field('mask').value===paintedMask)field('mask').value='';
+  };
+
+  const maskDialog=$('motion-mask-dialog'),frame=$('mask-frame'),brush=$('mask-brush'),paint=brush.getContext('2d');
+  let maskProject,point;
+  const maskStatus=message=>{$('mask-status').textContent=message;};
+  $('synthesis-paint').onclick=()=>{
+    if(!field('source').value||!field('from').reportValidity()){status('Choose the source video and its start time first.');return;}
+    maskProject=getState().projectId;
+    $('mask-stage').hidden=true;$('mask-save').disabled=true;$('mask-erase').checked=false;
+    maskStatus('Loading the source frame…');maskDialog.showModal();
+    frame.src='/api/motion/mask-frame?'+new URLSearchParams({source:field('source').value,from:field('from').value,project:maskProject});
+  };
+  frame.onload=()=>{
+    if(!maskDialog.open)return;
+    brush.width=frame.naturalWidth;brush.height=frame.naturalHeight;
+    $('mask-stage').hidden=false;maskStatus('');
+  };
+  frame.onerror=()=>{if(maskDialog.open)maskStatus('Could not load this frame. Check the source start time.');};
+  function stroke(e){
+    const rect=brush.getBoundingClientRect();
+    const next=[(e.clientX-rect.x)*brush.width/rect.width,(e.clientY-rect.y)*brush.height/rect.height];
+    paint.globalCompositeOperation=$('mask-erase').checked?'destination-out':'source-over';
+    paint.strokeStyle='white';paint.lineWidth=Number($('mask-size').value)*brush.width/rect.width;paint.lineCap='round';
+    paint.beginPath();paint.moveTo(...(point??[next[0]-.01,next[1]]));paint.lineTo(...next);paint.stroke();
+    point=next;$('mask-save').disabled=false;
+  }
+  brush.onpointerdown=e=>{if(e.button===0){point=null;brush.setPointerCapture(e.pointerId);stroke(e);}};
+  brush.onpointermove=e=>{if(brush.hasPointerCapture(e.pointerId))stroke(e);};
+  $('mask-clear').onclick=()=>{paint.clearRect(0,0,brush.width,brush.height);$('mask-save').disabled=true;};
+  $('motion-mask-close').onclick=()=>maskDialog.close();
+  maskDialog.addEventListener('close',()=>{frame.removeAttribute('src');});
+  $('mask-save').onclick=async()=>{
+    const save=$('mask-save');save.disabled=true;
+    try{
+      const flat=el('canvas');flat.width=brush.width;flat.height=brush.height;
+      const context=flat.getContext('2d');context.fillStyle='black';context.fillRect(0,0,flat.width,flat.height);context.drawImage(brush,0,0);
+      const png=await new Promise(resolve=>flat.toBlob(resolve,'image/png'));
+      if(!png||getState().projectId!==maskProject)throw Error('Open the source project again before saving the mask.');
+      const name='subject-mask-'+crypto.randomUUID().slice(0,12)+'.png';
+      const response=await fetch('/api/import?name='+name,{method:'POST',headers:{'X-Frame-X':'1','X-Frame-X-Project':maskProject},body:png});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||'Could not save the mask.');
+      await refresh();mediaChoices();
+      paintedMask=data.asset.src;field('mask').value=paintedMask;maskDialog.close();status('First-frame mask saved.');
+    }catch(error){maskStatus(error.message);save.disabled=false;}
+  };
   $('motion-open').onclick=async()=>{
     if(!getState())return;bindProject();$('motion-project').textContent=getState().project.name;
     $('motion-dialog').showModal();pane('browse');await search();$('motion-query').focus();
@@ -178,9 +300,12 @@ export function installMotion({getState,getAssets,request,waitJob,prepare,refres
   $('motion-dialog').addEventListener('close',pauseFilms);
   $('motion-browse').onclick=()=>{pane('browse');search();};
   $('motion-scenes').onclick=()=>{pane('scenes');workspace().catch(e=>status(e.message));};
+  $('motion-synthesis').onclick=()=>{pane('synthesis');synthesisWorkspace().catch(e=>status(e.message));};
   $('motion-query').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>search(),180);};
   $('motion-search-form').onsubmit=e=>{e.preventDefault();clearTimeout(timer);search();};
   $('motion-kind').onchange=()=>search();$('motion-more').onclick=()=>search(true);
   $('motion-create').onclick=()=>create($('motion-template').value);$('motion-studio').onclick=()=>studio();
-  return {bindProject,ids:()=>[...attached.keys()],reload:()=>{if($('motion-dialog').open)return $('motion-scenes-pane').hidden?search():workspace();}};
+  return {bindProject,ids:()=>[...attached.keys()],reload:()=>{
+    if($('motion-dialog').open)return ({browse:search,scenes:workspace,synthesis:synthesisWorkspace})[currentPane]();
+  }};
 }

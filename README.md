@@ -59,6 +59,8 @@ The editor supports video, stills, transparent PNG layers, text with local fonts
 
 ## OpenMotion production
 
+Open **Motion → Motion transfer** to apply tracked camera movement to a still, guide a generated shot with MotionClone, or replace a character with MoCha. Clips come back to project media and can also be placed at the playhead as an undoable edit. The camera tool runs locally with OpenCV. The two generative engines use separately installed CUDA runtimes and model weights. [Motion transfer setup and commands](docs/motion-transfer.md)
+
 Under **Motion library & Studio → Project scenes**, create a named template or import your own HyperFrames HTML with project media. **Render to media** creates a reusable clip. **Render to timeline** places it at the playhead. Open **Inspect frames** on a reference film or in a media preview to view sample times and download the contact sheet. **Manage installation** installs the optional motion tools or refreshes the viewing gallery.
 
 Open **Motion library & Studio** in the Assistant panel to search guides, production skills, design systems, brand references, components and examples. Choose **Use in brief** to attach a resource, or **Create editable scene** on an entry that includes runnable source. Under **Project scenes**, open the scene in Studio or choose **Render to timeline**. The HTML, scripts, media and notices stay in the project for subsequent edits. Rendering the same scene again updates its existing timeline clips and preserves their trims.
