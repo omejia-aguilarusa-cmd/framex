@@ -113,13 +113,43 @@
   <div id="notice" role="status" hidden></div>
   <dialog id="motion-dialog" aria-labelledby="motion-title">
     <header class="subheading"><div><h2 id="motion-title">Motion library</h2><p id="motion-project"></p></div><button id="motion-close" type="button" class="secondary">Close</button></header>
-    <nav class="tabs" aria-label="Motion workspace"><button id="motion-browse" type="button" class="tab selected" aria-pressed="true">Browse resources</button><button type="button" id="motion-scenes" class="tab" aria-pressed="false">Project scenes</button></nav>
+    <nav class="tabs" aria-label="Motion workspace"><button id="motion-browse" type="button" class="tab selected" aria-pressed="true">Browse resources</button><button type="button" id="motion-scenes" class="tab" aria-pressed="false">Project scenes</button><button id="motion-synthesis" type="button" class="tab" aria-pressed="false">Motion transfer</button></nav>
     <section id="motion-search-pane">
       <form id="motion-search-form"><label class="sr" for="motion-query">Search motion resources</label><input id="motion-query" type="search" placeholder="Search by style, brand or technique"><label class="sr" for="motion-kind">Resource type</label><select id="motion-kind"><option value="">All resources</option></select></form>
       <div id="motion-columns"><div><div id="motion-results"></div><button type="button" id="motion-more" class="secondary" hidden>Load more</button></div><article id="motion-detail"><p>Choose a resource to inspect its files or use it in your brief.</p></article></div>
     </section>
     <section id="motion-scenes-pane" hidden><div class="motion-controls"><select id="motion-template" aria-label="Editable scene template"></select><button class="secondary" id="motion-create" type="button">Create scene</button><button id="motion-studio" class="secondary" type="button">Open Studio</button><button class="secondary" id="motion-import" type="button">Import HTML scene</button></div><input id="motion-name" aria-label="Scene name" placeholder="Scene name (optional)" maxlength="120"><div id="motion-scene-list"></div></section>
+    <section id="motion-synthesis-pane" hidden>
+      <form id="synthesis-form" class="field-grid">
+        <label>Method<select id="synthesis-mode" name="mode" required></select></label>
+        <label>Source video<select id="synthesis-source" name="source" required></select></label>
+        <label>Source start · s<input id="synthesis-from" name="from" type="number" min="0" step="any" value="0" required></label>
+        <label>Source duration · s<input name="duration" type="number" min="0.01" step="any" placeholder="Automatic"></label>
+        <label data-synthesis="target">Target still<select name="target"></select></label>
+        <label data-synthesis="target">Camera strength<input name="strength" type="number" min="0" max="2" step="any" value="1"></label>
+        <label data-synthesis="image" id="synthesis-image-label"><span>Conditioning image</span><select name="image"></select></label>
+        <label data-synthesis="mask">First-frame mask<select id="synthesis-mask" name="mask"></select></label>
+        <div data-synthesis="mask" class="full"><button type="button" id="synthesis-paint" class="secondary">Paint mask</button></div>
+        <label data-synthesis="mask">Second character reference (optional)<select name="secondImage"></select></label>
+        <label data-synthesis="prompt" class="full">Prompt<input name="prompt" maxlength="2000"></label>
+        <label data-synthesis="seed">Seed<input name="seed" type="number" min="0" max="4294967295" step="1" value="42"></label>
+        <label data-synthesis="seed">Long edge · px<input name="resolution" type="number" min="256" step="64"></label>
+        <label data-synthesis="seed">Denoising steps<input name="steps" type="number" min="1" step="1"></label>
+        <label data-synthesis="mask">Guidance scale<input name="guidance" type="number" min="1" max="10" step="any" placeholder="5"></label>
+        <label data-synthesis="mask" class="synthesis-check"><input name="keepAudio" type="checkbox" checked> Keep source audio</label>
+        <label class="synthesis-check full"><input name="place" type="checkbox"> Place at playhead</label>
+        <p class="full" id="synthesis-setup"></p>
+        <div class="motion-controls full"><button class="primary" id="synthesis-run" disabled>Generate clip</button><button type="button" class="secondary" id="synthesis-cancel" hidden>Cancel generation</button></div>
+      </form>
+    </section>
     <footer class="motion-controls"><p id="motion-status" role="status"></p><a id="motion-studio-link" class="secondary" target="_blank" rel="noopener" hidden>Enter Studio</a><button id="motion-manage" class="secondary" type="button">Manage installation</button></footer>
+  </dialog>
+  <dialog id="motion-mask-dialog" class="tools-dialog" aria-labelledby="motion-mask-title">
+    <header class="subheading"><h2 id="motion-mask-title">Paint first-frame mask</h2><button type="button" id="motion-mask-close" class="secondary">Close</button></header>
+    <p>Paint over the character you want to replace.</p>
+    <div id="mask-stage" hidden><img id="mask-frame" alt="Source frame at the chosen start time"><canvas id="mask-brush" aria-label="Mask preview"></canvas></div>
+    <div class="motion-controls"><label>Brush size <input id="mask-size" type="range" min="1" max="100" value="25"></label><label><input id="mask-erase" type="checkbox"> Erase</label><button type="button" id="mask-clear" class="secondary">Clear</button><button type="button" id="mask-save" class="primary" disabled>Save mask to project</button></div>
+    <p id="mask-status" role="status"></p>
   </dialog>
   <dialog id="layer-picker" class="agent-dialog"><div class="subheading"><h2>Select a clip at the playhead</h2><button class="secondary" type="button" id="layers-close">Close</button></div><div id="layer-list"></div></dialog>
   <dialog id="connection-dialog" class="agent-dialog" aria-labelledby="connection-title"><div class="subheading"><h2 id="connection-title">Assistant connections</h2><button id="connections-close" class="secondary" type="button">Close</button></div>

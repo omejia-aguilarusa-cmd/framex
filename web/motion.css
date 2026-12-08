@@ -12,4 +12,10 @@
 #motion-detail select{margin-top:10px}#motion-attached{display:flex;gap:3px;flex-wrap:wrap}#motion-attached button{font-size:10px}#motion-open,#motion-attached:not(:empty){margin-bottom:10px}
 #motion-detail video{display:block;margin:6px 0 12px;max-width:100%;max-height:260px;background:#111}
 .scene-row{display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding:9px 0}.scene-row>div{flex:1}.scene-row small{display:block}
+#motion-synthesis-pane{flex:1;min-height:0;overflow:auto;padding:4px 3px 8px}
+#synthesis-form{max-width:720px;align-items:end}#synthesis-form select{display:block;width:100%;margin-top:6px}
+#synthesis-form .synthesis-check{display:flex;align-items:center;gap:7px}#synthesis-form [hidden]{display:none}
+#synthesis-setup,#mask-status{color:var(--dim);overflow-wrap:anywhere}#synthesis-setup:empty{display:none}
+#motion-mask-dialog p{color:var(--dim);margin:7px 0}#mask-stage{position:relative;width:fit-content;margin:12px auto}
+#mask-frame{display:block;max-width:100%;max-height:48dvh}#mask-brush{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;opacity:.65}
 @media(max-width:620px){#motion-columns{grid-template-columns:1fr;grid-template-rows:minmax(90px,.8fr) minmax(130px,1.2fr);gap:8px}.scene-row{flex-wrap:wrap}}

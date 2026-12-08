@@ -15,6 +15,7 @@ import {analyzeReference,chooseManifest,installMotionResources,motionInstallStat
 import {renderCompositionAsset} from './openmotion-workflow.mjs';
 import {buildVersion} from './build-version.mjs';
 import {timelinePreviews} from './timeline-preview.mjs';
+import {motionMaskFrame,motionSynthesisStatus,synthesizeMotion} from './motion-synthesis.mjs';
 
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.ttf':'font/ttf','.ico':'image/x-icon','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime','.mkv':'video/x-matroska','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.flac':'audio/flac','.m4a':'audio/mp4','.aac':'audio/aac'};
 function send(res,value,status=200){
@@ -73,7 +74,7 @@ export async function startServer(input,port=4307,rememberFile=null){
       res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
       res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'");
       if(req.method==='POST'&&(req.headers['x-frame-x']!=='1'||(req.headers.origin&&req.headers.origin!==base))) fail('Open Frame X locally to edit.',403);
-      const requested=req.headers['x-frame-x-project'] || (route.startsWith('/media/')||route==='/api/clip-preview'?u.searchParams.get('project'):null);
+      const requested=req.headers['x-frame-x-project'] || (route.startsWith('/media/')||['/api/clip-preview','/api/motion/mask-frame'].includes(route)?u.searchParams.get('project'):null);
       const file=requested?(choices().get(requested)??fail('Project not found.',404)):active;
       if(req.method==='GET'||req.method==='HEAD'){
         if(route==='/api/health')return send(res,{app:'Frame X',version:3,build});
@@ -84,6 +85,11 @@ export async function startServer(input,port=4307,rememberFile=null){
           res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes.length});return res.end(req.method==='HEAD'?undefined:bytes);
         }
         if(route==='/api/motion/install-state')return send(res,{...motionInstallState(),build});
+        if(route==='/api/motion/synthesis')return send(res,await motionSynthesisStatus());
+        if(route==='/api/motion/mask-frame'){
+          const png=await motionMaskFrame(file,u.searchParams.get('source'),Number(u.searchParams.get('from')??0));
+          res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'});return res.end(png);
+        }
         if(route==='/api/motion/search')return send(res,searchOpenMotion({query:u.searchParams.get('q')||'',kind:u.searchParams.get('kind')||'',limit:24,offset:Number(u.searchParams.get('offset')||0)}));
         if(route==='/api/motion/resource')return send(res,readOpenMotion(u.searchParams.get('id'),u.searchParams.get('file')||undefined));
         if(route==='/api/motion/image'){
@@ -125,6 +131,7 @@ export async function startServer(input,port=4307,rememberFile=null){
       }
       const data=await body(req);
       if(route==='/api/motion/analyze')return send(res,await analyzeReference(file,data.src));
+      if(route==='/api/motion/synthesis')return send(res,job('motion',(j,signal)=>synthesizeMotion(file,data,{signal,onProgress:message=>j.message=message})),202);
       if(route==='/api/motion/mcp')return send(res,motionMcpConfig(file));
       if(route==='/api/motion/install')return send(res,job('setup',j=>installMotionResources(msg=>j.message=msg)),202);
       if(route==='/api/pick-manifest')return send(res,{path:await chooseManifest()});
